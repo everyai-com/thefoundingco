@@ -34,9 +34,11 @@ export default {
 
     const db = env.DB;
     if (p === '/api/people') {
-      const { results } = await db.prepare(`SELECT p.id,p.name,p.email,p.phone,p.org,p.location,
+      const { results } = await db.prepare(`SELECT p.id,p.name,p.email,p.phone,p.org,p.location,p.linkedin,p.notes,p.tags,
+        (SELECT group_concat(DISTINCT e.name) FROM appearances a JOIN events e ON e.id=a.event_id WHERE a.person_id=p.id) events,
         (SELECT group_concat(category,'|') FROM person_categories c WHERE c.person_id=p.id) cats,
-        (SELECT group_concat(DISTINCT source) FROM appearances a WHERE a.person_id=p.id) sources
+        (SELECT group_concat(DISTINCT source) FROM appearances a WHERE a.person_id=p.id) sources,
+        (SELECT group_concat(status || ' ' || detail,' ') FROM appearances a WHERE a.person_id=p.id) fulltext
         FROM people p ORDER BY p.name COLLATE NOCASE`).all();
       return json(results);
     }
@@ -44,8 +46,9 @@ export default {
     if (m) {
       const id = +m[1];
       if (req.method === 'POST') {
-        const { notes } = await req.json();
-        await db.prepare('UPDATE people SET notes=? WHERE id=?').bind(String(notes || '').slice(0, 20000), id).run();
+        const b = await req.json();
+        if ('notes' in b) await db.prepare('UPDATE people SET notes=? WHERE id=?').bind(String(b.notes || '').slice(0, 20000), id).run();
+        if ('tags' in b) await db.prepare('UPDATE people SET tags=? WHERE id=?').bind(String(b.tags || '').slice(0, 2000), id).run();
         return json({ ok: true });
       }
       const person = await db.prepare('SELECT * FROM people WHERE id=?').bind(id).first();

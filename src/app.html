@@ -3,96 +3,210 @@
 <title>People of TFC</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <style>
-:root{--fg:#37352f;--muted:#787774;--line:#e9e9e7;--hover:#f1f1ef;--side:#f7f7f5;--blue:#2383e2}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,sans-serif;color:var(--fg);display:flex;min-height:100vh}
-a{color:inherit;text-decoration:none}
-aside{width:232px;background:var(--side);border-right:1px solid var(--line);padding:14px 8px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto}
-aside .brand{font-weight:600;padding:4px 10px 14px}aside .nav{display:flex;justify-content:space-between;padding:4px 10px;border-radius:5px;color:#5f5e5b;cursor:pointer}
-aside .nav:hover,aside .nav.on{background:#ebebea;color:var(--fg)}aside .nav small{color:#9b9a97}aside .sec{font-size:12px;color:#9b9a97;padding:16px 10px 4px}
-main{flex:1;min-width:0;padding:44px 56px;max-width:1200px}
-h1{font-size:32px;font-weight:700;margin:0 0 6px}.sub{color:var(--muted);margin-bottom:22px}
-.search{width:100%;max-width:420px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:14px;background:#fff}
-table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:500;color:var(--muted);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
-td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr.row:hover td{background:var(--hover);cursor:pointer}
-td.name{font-weight:500}td.dim{color:var(--muted);font-size:13px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip{display:inline-block;padding:0 6px;border-radius:3px;font-size:12px;margin:1px 3px 1px 0;white-space:nowrap}
-.c-Founders{background:#dbeddb;color:#1c3829}.c-Angels\/Investors{background:#fdecc8;color:#402c1b}.c-Residency{background:#e8deee;color:#412454}
-.c-Event{background:#d3e5ef;color:#183347}.c-Waitlist{background:#eeeeed;color:#32302c}.c-BITSians{background:#fadec9;color:#49290e}.c-Partners\/Orgs{background:#ffe2dd;color:#5d1715}
-.back{color:var(--muted);font-size:13px;cursor:pointer}.props{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:18px 0 28px;font-size:14px}
-.props div:nth-child(odd){color:var(--muted)}h3{font-size:16px;font-weight:600;margin:26px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
-.card{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-bottom:10px}.card b{font-weight:600}.card .st{color:var(--muted);font-size:13px}
-.kv{font-size:13px;margin-top:6px}.kv span{color:var(--muted)}textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:6px;padding:10px;font:inherit}
-.saved{color:var(--muted);font-size:12px}#graph svg{width:100%;height:680px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.legend{font-size:12px;color:var(--muted);margin-bottom:8px}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 12px}
-@media(max-width:760px){body{display:block}aside{width:auto;height:auto;position:static}main{padding:20px}td.hide{display:none}}
+/* Tokens borrowed from relationship-manager ("Editorial-Tech Calm") */
+:root{--paper:#fff;--side:#f7f7f5;--soft:#f4f4ef;--hover:rgba(29,41,57,.045);--sel:rgba(35,131,226,.08);--ink:#1f1f1d;--ink2:#3d3d3d;--muted:#737373;--faint:#9b9b95;
+--line:#ececec;--line2:#dadad4;--blue:#2383e2;--r:6px;--shadow:0 16px 40px rgba(13,13,13,.1)}
+*{box-sizing:border-box}html,body{margin:0}body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,sans-serif;color:var(--ink);display:flex;min-height:100vh;background:var(--paper)}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit}
+aside{width:232px;background:var(--side);border-right:1px solid var(--line);padding:12px 8px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:600;padding:4px 10px 12px}.nav{display:flex;align-items:center;justify-content:space-between;padding:3px 10px;border-radius:5px;color:#5f5e5b;cursor:pointer;min-height:28px}
+.nav:hover,.nav.on{background:#ebebea;color:var(--ink)}.nav small{color:var(--faint);font-size:12px}.nav .x{visibility:hidden;color:var(--faint);padding:0 4px}.nav:hover .x{visibility:visible}
+.sec{font-size:12px;color:var(--faint);padding:14px 10px 4px}
+main{flex:1;min-width:0;padding:32px 40px 60px}
+h1{font-size:30px;font-weight:700;margin:0 0 4px;letter-spacing:-.02em}.sub{color:var(--muted);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:16px 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.search{flex:1;min-width:200px;max-width:360px;padding:5px 9px;border:1px solid var(--line);border-radius:var(--r);font:inherit;background:#fff}
+.btn{border:0;background:none;padding:4px 8px;border-radius:5px;color:var(--muted);cursor:pointer;font-size:13px;white-space:nowrap}.btn:hover{background:var(--hover);color:var(--ink)}.btn.act{color:var(--blue)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.pill{font-size:12px;padding:2px 8px;border-radius:12px;background:var(--sel);color:var(--blue);cursor:pointer}.pill:hover{text-decoration:line-through}
+.menu{position:absolute;z-index:30;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:6px;min-width:220px;max-height:380px;overflow:auto;font-size:13px}
+.menu label{display:flex;gap:8px;align-items:center;padding:4px 8px;border-radius:4px;cursor:pointer}.menu label:hover{background:var(--hover)}.menu .h{color:var(--faint);font-size:11px;padding:6px 8px 2px;text-transform:uppercase;letter-spacing:.06em}
+.tw{overflow:auto;border-top:0}table{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13.5px}
+th{position:sticky;top:0;background:#fff;z-index:2;text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);user-select:none}
+th .in{display:flex;align-items:center;gap:4px;padding:6px 8px;cursor:pointer;white-space:nowrap;overflow:hidden}th .in:hover{background:var(--hover)}
+th .rz{position:absolute;right:-3px;top:0;bottom:0;width:6px;cursor:col-resize;z-index:3}th .rz:hover{background:var(--blue);opacity:.4}th{position:sticky}
+td{padding:5px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:33px;color:var(--ink2)}
+td.c-name{font-weight:500;color:var(--ink)}tr.r:hover td{background:var(--hover)}tr.r.cur td{background:var(--sel)}tr.r{cursor:default}
+td.ed{cursor:text}td.ed:hover{box-shadow:inset 0 0 0 1px var(--line2)}td input.cell{width:100%;border:0;outline:2px solid var(--blue);border-radius:2px;font:inherit;padding:2px 3px}
+.chip{display:inline-block;padding:0 6px;border-radius:3px;font-size:12px;margin-right:4px;line-height:20px;white-space:nowrap}
+.c-Founders{background:#dbeddb;color:#1c3829}.c-Angels{background:#fdecc8;color:#402c1b}.c-Residency{background:#e8deee;color:#412454}.c-Event{background:#d3e5ef;color:#183347}
+.c-Waitlist{background:#eeeeed;color:#32302c}.c-BITSians{background:#fadec9;color:#49290e}.c-Partners{background:#ffe2dd;color:#5d1715}.c-tag{background:#f1f1ef;color:#5f5e5b}
+.foot{color:var(--faint);font-size:12px;padding:8px 2px}.kbd{font:11px ui-monospace,Menlo,monospace;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--muted)}
+/* side peek (Drawer pattern from relationship-manager) */
+#peek{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#fff;box-shadow:var(--shadow);border-left:1px solid var(--line);transform:translateX(105%);transition:transform .22s cubic-bezier(.16,1,.3,1);z-index:40;overflow:auto;padding:18px 32px 40px}
+#peek.open{transform:none}.ptop{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-bottom:14px}
+.props{display:grid;grid-template-columns:120px 1fr;gap:5px 12px;margin:14px 0 20px}.props>div:nth-child(odd){color:var(--muted)}.props a{color:var(--blue)}
+h3{font-size:14px;font-weight:600;margin:22px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.card{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;font-size:13px}.card .st{color:var(--muted)}.kv{margin-top:4px;white-space:pre-wrap}.kv span{color:var(--muted)}
+textarea,.tagin{width:100%;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;font:inherit}textarea{min-height:110px}.saved{color:var(--faint);font-size:12px;height:16px}
+#graph svg{width:100%;height:680px;border:1px solid var(--line);border-radius:8px;background:#fff}.legend{font-size:12px;color:var(--muted);margin:8px 0}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 12px}
+@media(max-width:760px){body{display:block}aside{width:auto;height:auto;position:static}main{padding:16px}}
 </style></head>
 <body>
 <aside>
   <div class="brand">👥 People of TFC</div>
-  <div class="nav" data-cat="" onclick="go('#/')">Everyone <small id="n-all"></small></div>
-  <div class="nav" data-graph onclick="go('#/graph')">Connection graph</div>
-  <div class="sec">Categories</div>
-  <div id="catnav"></div>
+  <div class="nav" id="nav-graph" onclick="go('#/graph')">◎ Connection graph</div>
+  <div class="sec">Views</div>
+  <div id="views"></div>
   <div class="sec"></div>
+  <div class="nav" style="color:var(--faint);font-size:12px;cursor:default"><span><span class="kbd">/</span> search · <span class="kbd">j</span><span class="kbd">k</span> move · <span class="kbd">↵</span> open · <span class="kbd">esc</span></span></div>
   <a class="nav" href="/logout">Log out</a>
 </aside>
 <main id="main"></main>
+<div id="peek"></div>
 <script>
-var CATS = ['Founders','Angels/Investors','Residency applicants','Event attendees','Waitlist','BITSians','Partners/Orgs'];
-var PEOPLE = [];
+var CATS=['Founders','Angels/Investors','Residency applicants','Event attendees','Waitlist','BITSians','Partners/Orgs'];
+var COLS=[
+ {k:'name',l:'Name',w:220},{k:'c',l:'Categories',w:260},{k:'org',l:'Organisation',w:180},{k:'email',l:'Email',w:230},{k:'phone',l:'Phone',w:140},
+ {k:'tags',l:'Tags',w:160,edit:1},{k:'notes',l:'Notes',w:240,edit:1},{k:'events',l:'Events',w:220},{k:'sources',l:'Sources',w:240},{k:'location',l:'Location',w:160},{k:'linkedin',l:'LinkedIn',w:200}];
+var BUILTIN=[{id:'all',name:'Everyone'}].concat(CATS.map(function(c){return {id:'cat:'+c,name:c,f:{cat:[c]}}}));
+var PEOPLE=[],ALLEV=[],ALLSRC=[];
+var st=JSON.parse(localStorage.tfcState||'{}');
+st.widths=st.widths||{};st.hidden=st.hidden||['location','linkedin','sources'];st.views=st.views||[];
+var V={id:'all',q:'',sort:{k:'name',d:1},f:{cat:[],ev:[],src:[]}};var ROWS=[],CUR=-1;
+function save(){localStorage.tfcState=JSON.stringify(st)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function chip(c){return '<span class="chip c-'+c.split(' ')[0]+'">'+esc(c)+'</span>'}
+function chip(c){return '<span class="chip c-'+c.split(/[ \/]/)[0]+'">'+esc(c)+'</span>'}
+function tagchips(t){return (t||'').split(',').map(function(x){return x.trim()}).filter(Boolean).map(function(x){return '<span class="chip c-tag">'+esc(x)+'</span>'}).join('')}
 function go(h){location.hash=h}
 function api(u,o){return fetch(u,o).then(function(r){if(r.status==401)location='/login';return r.json()})}
+function patch(id,b){return api('/api/people/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})}
+function index(p){p.s=[p.name,p.email,p.org,p.phone,p.location,p.linkedin,p.cats,p.sources,p.events,p.tags,p.notes,p.fulltext].join(' ').toLowerCase()}
 
-function nav(){
-  var counts={};PEOPLE.forEach(function(p){p.c.forEach(function(c){counts[c]=(counts[c]||0)+1})});
-  document.getElementById('n-all').textContent=PEOPLE.length;
-  document.getElementById('catnav').innerHTML=CATS.map(function(c){
-    return '<div class="nav" data-cat="'+esc(c)+'" onclick="go(\'#/c/'+encodeURIComponent(c)+'\')">'+chip(c)+'<small>'+(counts[c]||0)+'</small></div>'}).join('');
+function views(){
+  var all=BUILTIN.concat(st.views);
+  document.getElementById('views').innerHTML=all.map(function(v,i){
+    var n=PEOPLE.filter(function(p){return match(p,v.f||{},'')}).length;
+    var custom=i>=BUILTIN.length;
+    return '<div class="nav'+(V.id===v.id&&location.hash.indexOf('graph')<0?' on':'')+'" onclick="go(\'#/v/'+encodeURIComponent(v.id)+'\')"><span>'+(v.id.indexOf('cat:')===0?chip(v.name):(custom?'☆ ':'')+esc(v.name))+'</span><span>'+
+      (custom?'<span class="x" onclick="event.stopPropagation();delView(\''+v.id+'\')">×</span>':'')+'<small>'+n+'</small></span></div>'}).join('');
+  document.getElementById('nav-graph').classList.toggle('on',location.hash==='#/graph');
 }
-function mark(sel){document.querySelectorAll('aside .nav').forEach(function(n){n.classList.toggle('on',sel(n))})}
-
-function list(cat){
-  mark(function(n){return n.dataset.cat===cat});
+function delView(id){st.views=st.views.filter(function(v){return v.id!==id});save();go('#/')}
+function match(p,f,q){
+  if(f.cat&&f.cat.length&&!f.cat.every(function(c){return p.c.indexOf(c)>=0}))return false;
+  if(f.ev&&f.ev.length&&!f.ev.some(function(e){return p.ev.indexOf(e)>=0}))return false;
+  if(f.src&&f.src.length&&!f.src.some(function(e){return p.src.indexOf(e)>=0}))return false;
+  if(q){var ws=q.toLowerCase().split(/\s+/);for(var i=0;i<ws.length;i++)if(p.s.indexOf(ws[i])<0)return false}
+  return true;
+}
+function openView(id){
+  var v=BUILTIN.concat(st.views).filter(function(x){return x.id===id})[0]||BUILTIN[0];
+  var f=v.f||{};V={id:v.id,name:v.name,q:v.q||'',sort:v.sort||{k:'name',d:1},f:{cat:(f.cat||[]).slice(),ev:(f.ev||[]).slice(),src:(f.src||[]).slice()}};
+  if(v.hidden)st.hidden=v.hidden.slice();
+  shell();
+}
+function shell(){
+  views();
   var M=document.getElementById('main');
-  M.innerHTML='<h1>'+(cat?esc(cat):'Everyone')+'</h1><div class="sub" id="cnt"></div>'+
-    '<input class="search" id="q" placeholder="Search name, email, org, phone…" autofocus>'+
-    '<table><thead><tr><th>Name</th><th>Categories</th><th class="hide">Organisation</th><th class="hide">Email</th><th class="hide">Phone</th></tr></thead><tbody id="rows"></tbody></table>';
-  var base=PEOPLE.filter(function(p){return !cat||p.c.indexOf(cat)>=0});
-  var q=document.getElementById('q');q.value=sessionStorage.q||'';
-  function render(){
-    sessionStorage.q=q.value;var t=q.value.toLowerCase().trim();
-    var rows=base.filter(function(p){return !t||p.s.indexOf(t)>=0});
-    document.getElementById('cnt').textContent=rows.length+' of '+base.length+' people';
-    document.getElementById('rows').innerHTML=rows.map(function(p){
-      return '<tr class="row" onclick="go(\'#/p/'+p.id+'\')"><td class="name">'+esc(p.name)+'</td><td>'+p.c.map(chip).join('')+
-      '</td><td class="dim hide">'+esc(p.org)+'</td><td class="dim hide">'+esc(p.email)+'</td><td class="dim hide">'+esc(p.phone)+'</td></tr>'}).join('');
-  }
-  q.oninput=render;render();
+  M.innerHTML='<h1>'+esc(V.name||'Everyone')+'</h1><div class="sub">The Founding Co · everyone in one place</div>'+
+   '<div class="bar"><input class="search" id="q" placeholder="Search every field…"> '+
+   '<button class="btn" id="b-filter">⚲ Filter</button><button class="btn" id="b-cols">▦ Columns</button>'+
+   '<button class="btn" id="b-save">☆ Save view</button><button class="btn" id="b-csv">↓ Export CSV</button></div>'+
+   '<div class="pills" id="pills"></div><div class="tw" id="tw"></div><div class="foot" id="foot"></div>';
+  var q=document.getElementById('q');q.value=V.q;q.oninput=function(){V.q=q.value;CUR=-1;table()};
+  document.getElementById('b-filter').onclick=function(e){filterMenu(e.target)};
+  document.getElementById('b-cols').onclick=function(e){colMenu(e.target)};
+  document.getElementById('b-save').onclick=saveView;
+  document.getElementById('b-csv').onclick=csv;
+  table();
+}
+function pills(){
+  var h=[];['cat','ev','src'].forEach(function(k){V.f[k].forEach(function(v){h.push('<span class="pill" onclick="rmF(\''+k+'\',\''+esc(v).replace(/'/g,"\\'")+'\')">'+({cat:'Category',ev:'Event',src:'Source'}[k])+': '+esc(v)+' ×</span>')})});
+  document.getElementById('pills').innerHTML=h.join('');
+}
+function rmF(k,v){V.f[k]=V.f[k].filter(function(x){return x!==v});table()}
+function visible(){return COLS.filter(function(c){return st.hidden.indexOf(c.k)<0})}
+function val(p,k){return k==='c'?p.c.join(', '):(p[k]||'')}
+function table(){
+  pills();
+  ROWS=PEOPLE.filter(function(p){return match(p,V.f,V.q)});
+  var s=V.sort;ROWS.sort(function(a,b){var x=String(val(a,s.k)).toLowerCase(),y=String(val(b,s.k)).toLowerCase();if(!x&&y)return 1;if(x&&!y)return -1;return x<y?-s.d:x>y?s.d:0});
+  var cols=visible();
+  var h='<table><colgroup>'+cols.map(function(c){return '<col style="width:'+(st.widths[c.k]||c.w)+'px">'}).join('')+'</colgroup><thead><tr>'+
+    cols.map(function(c){return '<th data-k="'+c.k+'"><div class="in" onclick="sortBy(\''+c.k+'\')">'+c.l+(V.sort.k===c.k?(V.sort.d>0?' ↑':' ↓'):'')+'</div><div class="rz" data-k="'+c.k+'"></div></th>'}).join('')+'</tr></thead><tbody>';
+  h+=ROWS.map(function(p,i){return '<tr class="r'+(i===CUR?' cur':'')+'" data-i="'+i+'">'+cols.map(function(c){
+    var v=c.k==='c'?p.c.map(chip).join(''):c.k==='tags'?tagchips(p.tags):esc(val(p,c.k));
+    return '<td class="c-'+c.k+(c.edit?' ed':'')+'" data-k="'+c.k+'" title="'+(c.k==='c'||c.k==='tags'?'':esc(val(p,c.k)))+'">'+v+'</td>'}).join('')+'</tr>'}).join('');
+  h+='</tbody></table>';
+  var tw=document.getElementById('tw');tw.innerHTML=h;
+  tw.querySelector('table').style.width=cols.reduce(function(a,c){return a+(st.widths[c.k]||c.w)},0)+'px';
+  document.getElementById('foot').textContent=ROWS.length+' of '+PEOPLE.length+' people';
+  tw.onclick=function(e){var td=e.target.closest('td');if(!td)return;var i=+td.parentNode.dataset.i;setCur(i);
+    if(td.classList.contains('ed'))editCell(td,ROWS[i],td.dataset.k);else peek(ROWS[i].id)};
+  tw.querySelectorAll('.rz').forEach(function(rz){rz.onmousedown=function(e){e.preventDefault();var k=rz.dataset.k,x0=e.clientX,col=COLS.filter(function(c){return c.k===k})[0],w0=st.widths[k]||col.w;
+    var idx=cols.indexOf(col),cg=tw.querySelectorAll('col')[idx],tb=tw.querySelector('table'),tw0=parseInt(tb.style.width);
+    document.onmousemove=function(m){var w=Math.max(60,w0+m.clientX-x0);cg.style.width=w+'px';tb.style.width=(tw0+w-w0)+'px';st.widths[k]=w};
+    document.onmouseup=function(){document.onmousemove=document.onmouseup=null;save()}}});
+}
+function sortBy(k){V.sort=V.sort.k===k?{k:k,d:-V.sort.d}:{k:k,d:1};table()}
+function setCur(i){CUR=i;document.querySelectorAll('tr.r').forEach(function(r){r.classList.toggle('cur',+r.dataset.i===i)});var r=document.querySelector('tr.r.cur');if(r)r.scrollIntoView({block:'nearest'})}
+function editCell(td,p,k){
+  if(td.querySelector('input'))return;
+  td.innerHTML='<input class="cell" value="'+esc(p[k])+'" placeholder="'+(k==='tags'?'comma, separated':'')+'">';var inp=td.firstChild;inp.focus();
+  function done(ok){if(ok&&inp.value!==(p[k]||'')){p[k]=inp.value;index(p);var b={};b[k]=inp.value;patch(p.id,b)}table();setCur(CUR)}
+  inp.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};inp.onblur=function(){done(true)};
+}
+function closeMenus(){document.querySelectorAll('.menu').forEach(function(m){m.remove()})}
+function menu(btn,html,onchange){
+  closeMenus();var m=document.createElement('div');m.className='menu';m.innerHTML=html;document.body.appendChild(m);
+  var r=btn.getBoundingClientRect();m.style.left=r.left+'px';m.style.top=(r.bottom+window.scrollY+4)+'px';
+  m.onchange=onchange;setTimeout(function(){document.addEventListener('mousedown',function h(e){if(!m.contains(e.target)){m.remove();document.removeEventListener('mousedown',h)}})},0);
+}
+function opts(k,list){return list.map(function(v){return '<label><input type="checkbox" data-k="'+k+'" value="'+esc(v)+'"'+(V.f[k].indexOf(v)>=0?' checked':'')+'>'+(k==='cat'?chip(v):esc(v))+'</label>'}).join('')}
+function filterMenu(btn){
+  menu(btn,'<div class="h">Category (all of)</div>'+opts('cat',CATS)+'<div class="h">Event</div>'+opts('ev',ALLEV)+'<div class="h">Source</div>'+opts('src',ALLSRC),function(e){
+    var k=e.target.dataset.k,v=e.target.value;V.f[k]=e.target.checked?V.f[k].concat([v]):V.f[k].filter(function(x){return x!==v});CUR=-1;table()});
+}
+function colMenu(btn){
+  menu(btn,'<div class="h">Show columns</div>'+COLS.map(function(c){return '<label><input type="checkbox" value="'+c.k+'"'+(st.hidden.indexOf(c.k)<0?' checked':'')+(c.k==='name'?' disabled':'')+'>'+c.l+'</label>'}).join(''),function(e){
+    var k=e.target.value;st.hidden=e.target.checked?st.hidden.filter(function(x){return x!==k}):st.hidden.concat([k]);save();table()});
+}
+function saveView(){
+  var n=prompt('Name this view',V.id.indexOf('v')===0?V.name:'');if(!n)return;
+  var v={id:'v'+Date.now(),name:n,q:V.q,sort:V.sort,f:JSON.parse(JSON.stringify(V.f)),hidden:st.hidden.slice()};
+  st.views.push(v);save();go('#/v/'+v.id);
+}
+function csv(){
+  var cols=visible().filter(function(c){return c.k!=='c'}).map(function(c){return c.k});cols.splice(1,0,'c');
+  var head=cols.map(function(k){return k==='c'?'Categories':COLS.filter(function(c){return c.k===k})[0].l});
+  var lines=[head].concat(ROWS.map(function(p){return cols.map(function(k){return val(p,k)})})).map(function(r){return r.map(function(x){x=String(x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(',')});
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='people-of-tfc-'+(V.name||'everyone').replace(/\W+/g,'-').toLowerCase()+'.csv';a.click();
 }
 
-function person(id){
-  mark(function(){return false});
+function peek(id){
+  var P=document.getElementById('peek');P.classList.add('open');P.innerHTML='<div class="ptop"><span>Loading…</span></div>';
   api('/api/people/'+id).then(function(p){
-    var M=document.getElementById('main');
+    var row=PEOPLE.filter(function(x){return x.id===p.id})[0];
     var props=[['Email',p.email&&'<a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a>'],['Phone',p.phone&&'<a href="tel:'+esc(p.phone.replace(/ /g,''))+'">'+esc(p.phone)+'</a>'],
       ['Organisation',esc(p.org)],['LinkedIn',p.linkedin&&'<a target="_blank" href="'+esc(p.linkedin)+'">'+esc(p.linkedin.replace(/^https?:\/\/(www\.)?/,''))+'</a>'],['Location',esc(p.location)]];
-    M.innerHTML='<div class="back" onclick="history.back()">← Back</div><h1 style="margin-top:14px">'+esc(p.name)+'</h1><div>'+p.cats.map(chip).join('')+'</div>'+
-      '<div class="props">'+props.map(function(x){return '<div>'+x[0]+'</div><div>'+(x[1]||'<span style="color:#c7c6c4">Empty</span>')+'</div>'}).join('')+'</div>'+
+    P.innerHTML='<div class="ptop"><span>People of TFC › '+esc(p.name)+'</span><button class="btn" onclick="closePeek()">✕ <span class="kbd">esc</span></button></div>'+
+      '<h1>'+esc(p.name)+'</h1><div style="margin-top:6px">'+p.cats.map(chip).join('')+'</div>'+
+      '<div class="props">'+props.map(function(x){return '<div>'+x[0]+'</div><div>'+(x[1]||'<span style="color:#c7c6c4">Empty</span>')+'</div>'}).join('')+'<div>Tags</div><div><input class="tagin" id="tags" value="'+esc(p.tags)+'" placeholder="comma, separated"></div></div>'+
       '<h3>Notes</h3><textarea id="notes" placeholder="Add notes…">'+esc(p.notes)+'</textarea><div class="saved" id="saved"></div>'+
       '<h3>Sources &amp; events</h3>'+p.appearances.map(function(a){
         return '<div class="card"><b>'+esc(a.source)+'</b> <span class="st">· '+esc(a.status||'')+'</span>'+
           Object.keys(a.detail).map(function(k){var v=a.detail[k];return '<div class="kv"><span>'+esc(k)+':</span> '+(/^https?:/.test(v)?'<a target="_blank" style="color:var(--blue)" href="'+esc(v)+'">'+esc(v)+'</a>':esc(v))+'</div>'}).join('')+'</div>'}).join('')+
-      (p.sameOrg.length?'<h3>Same organisation</h3>'+p.sameOrg.map(function(o){return '<div class="card" style="cursor:pointer" onclick="go(\'#/p/'+o.id+'\')">'+esc(o.name)+'</div>'}).join(''):'');
-    var n=document.getElementById('notes'),t;
-    n.oninput=function(){clearTimeout(t);document.getElementById('saved').textContent='Saving…';t=setTimeout(function(){
-      api('/api/people/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({notes:n.value})}).then(function(){document.getElementById('saved').textContent='Saved'})},600)};
+      (p.sameOrg.length?'<h3>Same organisation</h3>'+p.sameOrg.map(function(o){return '<div class="card" style="cursor:pointer" onclick="peek('+o.id+')">'+esc(o.name)+'</div>'}).join(''):'');
+    var t;function auto(k,el){el.oninput=function(){clearTimeout(t);document.getElementById('saved').textContent='Saving…';t=setTimeout(function(){
+      var b={};b[k]=el.value;patch(p.id,b).then(function(){document.getElementById('saved').textContent='Saved';if(row){row[k]=el.value;index(row);if(document.getElementById('tw'))table()}})},500)}}
+    auto('notes',document.getElementById('notes'));auto('tags',document.getElementById('tags'));
   });
 }
+function closePeek(){document.getElementById('peek').classList.remove('open')}
+
+document.addEventListener('keydown',function(e){
+  var tag=(e.target.tagName||'').toLowerCase(),typing=tag==='input'||tag==='textarea';
+  if(e.key==='Escape'){closeMenus();if(typing){e.target.blur();return}closePeek();return}
+  if(typing)return;
+  if(e.key==='/'){var q=document.getElementById('q');if(q){e.preventDefault();q.focus()}return}
+  if(!document.getElementById('tw'))return;
+  if(e.key==='j'||e.key==='ArrowDown'){e.preventDefault();setCur(Math.min(ROWS.length-1,CUR+1));if(document.getElementById('peek').classList.contains('open'))peek(ROWS[CUR].id)}
+  else if(e.key==='k'||e.key==='ArrowUp'){e.preventDefault();setCur(Math.max(0,CUR-1));if(document.getElementById('peek').classList.contains('open'))peek(ROWS[CUR].id)}
+  else if(e.key==='Enter'&&CUR>=0){peek(ROWS[CUR].id)}
+  else if(e.key==='e'&&CUR>=0){e.preventDefault();var td=document.querySelector('tr.r.cur td.c-notes')||document.querySelector('tr.r.cur td.c-tags');if(td)editCell(td,ROWS[CUR],td.dataset.k)}
+});
 
 function graph(){
-  mark(function(n){return n.hasAttribute('data-graph')});
   var M=document.getElementById('main');
   M.innerHTML='<h1>Connection graph</h1><div class="sub">People linked to the events they joined and the organisations they belong to. Drag, zoom, click a person to open.</div>'+
     '<input class="search" id="gq" placeholder="Highlight a name or org…"><div class="legend"><i style="background:#2383e2"></i>Event<i style="background:#d9730d"></i>Organisation<i style="background:#9b9a97"></i>Person</div><div id="graph"></div>';
@@ -128,17 +242,21 @@ function graph(){
   });
 }
 
+
 function route(){
-  var h=location.hash||'#/',m;
-  if(h==='#/graph')return graph();
-  if((m=h.match(/^#\/p\/(\d+)/)))return person(m[1]);
-  if((m=h.match(/^#\/c\/(.+)/)))return list(decodeURIComponent(m[1]));
-  list('');
+  var h=location.hash||'#/',m;closePeek();
+  if(h==='#/graph'){views();return graph()}
+  if((m=h.match(/^#\/p\/(\d+)/))){openView('all');return peek(+m[1])}
+  if((m=h.match(/^#\/v\/(.+)/)))return openView(decodeURIComponent(m[1]));
+  openView('all');
 }
 api('/api/people').then(function(rows){
+  var ev={},src={};
   PEOPLE=rows.map(function(p){p.c=p.cats?p.cats.split('|').sort(function(a,b){return CATS.indexOf(a)-CATS.indexOf(b)}):[];
-    p.s=[p.name,p.email,p.org,p.phone,p.location,p.cats,p.sources].join(' ').toLowerCase();return p});
-  nav();route();window.onhashchange=route;
+    p.ev=p.events?p.events.split(','):[];p.src=p.sources?p.sources.split(','):[];p.ev.forEach(function(x){ev[x]=1});p.src.forEach(function(x){src[x]=1});
+    p.events=p.ev.join(', ');p.sources=p.src.join(', ');p.notes=p.notes||'';p.tags=p.tags||'';index(p);return p});
+  ALLEV=Object.keys(ev).sort();ALLSRC=Object.keys(src).sort();
+  route();window.onhashchange=route;
 });
 </script>
 </body></html>

@@ -112,20 +112,24 @@ recs.forEach((r, i) => { const g = root(i); if (!groups.has(g)) groups.set(g, []
 
 const q = (v) => (v === null || v === undefined || v === '' ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
 const pick = (rs, f) => rs.map((r) => clean(r[f])).find(Boolean) || '';
-const out = ['DELETE FROM appearances;', 'DELETE FROM person_categories;', 'DELETE FROM events;', 'DELETE FROM people;'];
+const out = ['DELETE FROM appearances;', 'DELETE FROM person_categories;', 'DELETE FROM events;', 'DELETE FROM person_identifiers;'];
 Object.entries(EVENTS).forEach(([k, e], i) => { e.id = i + 1; out.push(`INSERT INTO events (id,name,date) VALUES (${e.id},${q(e.name)},${q(e.date)});`); });
 let pid = 0; const counts = {};
 for (const rs of groups.values()) {
   pid++;
   const name = rs.map((r) => clean(r.name)).sort((a, b) => b.length - a.length)[0] || pick(rs, 'email');
   const phone = rs.map((r) => r.phone).find(normPhone);
-  out.push(`INSERT INTO people (id,name,email,phone,org,linkedin,location) VALUES (${pid},${q(name)},${q(rs.map((r) => normEmail(r.email)).find(Boolean))},${q(phone ? '+91 ' + normPhone(phone) : '')},${q(pick(rs, 'org'))},${q(pick(rs, 'linkedin'))},${q(pick(rs, 'location'))});`);
+  out.push(`INSERT INTO people (id,name,email,phone,org,linkedin,location) VALUES (${pid},${q(name)},${q(rs.map((r) => normEmail(r.email)).find(Boolean))},${q(phone ? '+91 ' + normPhone(phone) : '')},${q(pick(rs, 'org'))},${q(pick(rs, 'linkedin'))},${q(pick(rs, 'location'))}) ON CONFLICT(id) DO UPDATE SET name=excluded.name,email=excluded.email,phone=excluded.phone,org=excluded.org,linkedin=excluded.linkedin,location=excluded.location;`);
+  const ids = new Set();
+  for (const r of rs) { if (normEmail(r.email)) ids.add('email|' + normEmail(r.email)); if (normPhone(r.phone)) ids.add('phone|' + normPhone(r.phone)); if (normName(r.name)) ids.add('name|' + normName(r.name)); }
+  for (const k of ids) { const [kind, v] = k.split('|'); out.push(`INSERT OR IGNORE INTO person_identifiers VALUES (${pid},${q(kind)},${q(v)});`); }
   for (const c of new Set(rs.flatMap((r) => r.cats))) { out.push(`INSERT INTO person_categories VALUES (${pid},${q(c)});`); counts[c] = (counts[c] || 0) + 1; }
   for (const r of rs) {
     const d = Object.fromEntries(Object.entries(r.detail || {}).filter(([, v]) => clean(v)));
     out.push(`INSERT INTO appearances (person_id,source,event_id,status,detail) VALUES (${pid},${q(r.source)},${r.event ? EVENTS[r.event].id : 'NULL'},${q(r.status)},${q(JSON.stringify(d))});`);
   }
 }
+out.push(`DELETE FROM people WHERE id > ${pid};`);
 fs.writeFileSync(path.join(dir, 'seed.sql'), out.join('\n') + '\n');
 console.log(`records ${recs.length} -> people ${pid}`);
 console.log(counts);
