@@ -56,13 +56,13 @@ textarea,.tagin{width:100%;border:1px solid var(--line);border-radius:var(--r);p
 <script>
 var CATS=['Founders','Angels/Investors','Residency applicants','Event attendees','Waitlist','BITSians','Partners/Orgs'];
 var COLS=[
- {k:'name',l:'Name',w:220},{k:'c',l:'Categories',w:260},{k:'org',l:'Organisation',w:180},{k:'email',l:'Email',w:230},{k:'phone',l:'Phone',w:140},
+ {k:'name',l:'Name',w:220},{k:'c',l:'Categories',w:380},{k:'org',l:'Organisation',w:180},{k:'email',l:'Email',w:230},{k:'phone',l:'Phone',w:140},
  {k:'tags',l:'Tags',w:160,edit:1},{k:'notes',l:'Notes',w:240,edit:1},{k:'events',l:'Events',w:220},{k:'sources',l:'Sheets',w:260},{k:'location',l:'Location',w:160},{k:'linkedin',l:'LinkedIn',w:200}];
 var SHEETS=['TFC Invites','Attended','Residency Cohort 2','Angels Meet-up','Angel Meet-up Invites','BITSians in Startups','Waitlist Jul 12','Social Media Circle','MSR Contacts'];
 var BUILTIN=[{id:'all',name:'Everyone'}].concat(CATS.map(function(c){return {id:'cat:'+c,name:c,f:{cat:[c]}}})).concat(SHEETS.map(function(c){return {id:'src:'+c,name:c,f:{src:[c]}}}));
 var PEOPLE=[],ALLEV=[],ALLSRC=[];
 var st=JSON.parse(localStorage.tfcState||'{}');
-st.widths=st.widths||{};st.hidden=st.hidden||['location','linkedin','events'];if(!st.v2){st.hidden=st.hidden.filter(function(k){return k!=='sources'});st.v2=1}st.views=st.views||[];
+st.widths=st.widths||{};st.hidden=st.hidden||['location','linkedin','events'];if(!st.v3){st.hidden=['location','linkedin','events','sources'];st.widths={};st.v3=1}st.views=st.views||[];
 var V={id:'all',q:'',sort:{k:'name',d:1},f:{cat:[],ev:[],src:[]}};var ROWS=[],CUR=-1;
 function save(){localStorage.tfcState=JSON.stringify(st)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -127,7 +127,7 @@ function table(){
   var h='<table><colgroup>'+cols.map(function(c){return '<col style="width:'+(st.widths[c.k]||c.w)+'px">'}).join('')+'</colgroup><thead><tr>'+
     cols.map(function(c){return '<th data-k="'+c.k+'"><div class="in" onclick="sortBy(\''+c.k+'\')">'+c.l+(V.sort.k===c.k?(V.sort.d>0?' ↑':' ↓'):'')+'</div><div class="rz" data-k="'+c.k+'"></div></th>'}).join('')+'</tr></thead><tbody>';
   h+=ROWS.map(function(p,i){return '<tr class="r'+(i===CUR?' cur':'')+'" data-i="'+i+'">'+cols.map(function(c){
-    var v=c.k==='c'?p.c.map(chip).join(''):c.k==='sources'?p.src.map(function(x){return '<span class="chip c-sheet">'+esc(x)+'</span>'}).join(''):c.k==='tags'?tagchips(p.tags):esc(val(p,c.k));
+    var v=c.k==='c'?p.c.map(chip).join('')+p.src.map(function(x){return '<span class="chip c-sheet">'+esc(x)+'</span>'}).join(''):c.k==='sources'?p.src.map(function(x){return '<span class="chip c-sheet">'+esc(x)+'</span>'}).join(''):c.k==='tags'?tagchips(p.tags):esc(val(p,c.k));
     return '<td class="c-'+c.k+(c.edit?' ed':'')+'" data-k="'+c.k+'" title="'+(c.k==='c'||c.k==='tags'||c.k==='sources'?'':esc(val(p,c.k)))+'">'+v+'</td>'}).join('')+'</tr>'}).join('');
   h+='</tbody></table>';
   var tw=document.getElementById('tw');tw.innerHTML=h;

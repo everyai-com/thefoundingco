@@ -95,7 +95,7 @@ for (const [prefix, ev, baseCats, srcName] of [['Angels Meet-up @ TFC', 'angels'
 for (const r of find('TFC Social Media Circle')) {
   for (const o of [0, 5]) {
     const x = r._raw; const name = clean(x[o]);
-    if (!name || name === '-') continue;
+    if (!name || name === '-' || /^\d+\s/.test(name)) continue;
     const handle = clean(x[o + 1]).replace(/^@$/, '');
     add({ name: titleCase(name), cats: [], source: 'Social Media Circle', status: 'can push on X',
       detail: { X: handle, Followers: clean(x[o + 2]), "Who'll nudge": nullish(x[o + 3]) } });
