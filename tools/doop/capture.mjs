@@ -36,7 +36,12 @@ for (const url of urls) {
     // freeze reveal state: copy computed opacity/transform of hidden elements
     for (const el of document.body.querySelectorAll('*')) {
       const cs = getComputedStyle(el);
-      if (cs.opacity === '0' && el.getBoundingClientRect().height > 0) el.style.opacity = '1';
+      if (cs.opacity === '0' && el.getBoundingClientRect().height > 0 && !/skyline--fort|partner/.test(el.className)) {
+        // Reveal-on-scroll content: CSS animations outrank inline styles, so force with !important.
+        el.style.setProperty('opacity', '1', 'important');
+        el.style.setProperty('animation', 'none', 'important');
+        el.style.setProperty('transform', 'none', 'important');
+      }
     }
     const doc = document.documentElement.cloneNode(true);
     doc.querySelectorAll('script,noscript,iframe,link[rel=preload],link[rel=stylesheet],style,link[rel=prefetch]').forEach(e => e.remove());
