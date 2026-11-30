@@ -1,0 +1,10 @@
+name = "people-of-tfc"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+account_id = "a54b12fe3ef06df16ff0041d79c18fc0"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "people-of-tfc"
+database_id = "d9fa9ce7-0f89-4642-b66b-c42b1c4afc28"
+migrations_dir = "migrations"
