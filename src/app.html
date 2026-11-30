@@ -1,0 +1,142 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>People of TFC</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root{--fg:#37352f;--muted:#787774;--line:#e9e9e7;--hover:#f1f1ef;--side:#f7f7f5;--blue:#2383e2}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,sans-serif;color:var(--fg);display:flex;min-height:100vh}
+a{color:inherit;text-decoration:none}
+aside{width:232px;background:var(--side);border-right:1px solid var(--line);padding:14px 8px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto}
+aside .brand{font-weight:600;padding:4px 10px 14px}aside .nav{display:flex;justify-content:space-between;padding:4px 10px;border-radius:5px;color:#5f5e5b;cursor:pointer}
+aside .nav:hover,aside .nav.on{background:#ebebea;color:var(--fg)}aside .nav small{color:#9b9a97}aside .sec{font-size:12px;color:#9b9a97;padding:16px 10px 4px}
+main{flex:1;min-width:0;padding:44px 56px;max-width:1200px}
+h1{font-size:32px;font-weight:700;margin:0 0 6px}.sub{color:var(--muted);margin-bottom:22px}
+.search{width:100%;max-width:420px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:14px;background:#fff}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:500;color:var(--muted);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr.row:hover td{background:var(--hover);cursor:pointer}
+td.name{font-weight:500}td.dim{color:var(--muted);font-size:13px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{display:inline-block;padding:0 6px;border-radius:3px;font-size:12px;margin:1px 3px 1px 0;white-space:nowrap}
+.c-Founders{background:#dbeddb;color:#1c3829}.c-Angels\/Investors{background:#fdecc8;color:#402c1b}.c-Residency{background:#e8deee;color:#412454}
+.c-Event{background:#d3e5ef;color:#183347}.c-Waitlist{background:#eeeeed;color:#32302c}.c-BITSians{background:#fadec9;color:#49290e}.c-Partners\/Orgs{background:#ffe2dd;color:#5d1715}
+.back{color:var(--muted);font-size:13px;cursor:pointer}.props{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:18px 0 28px;font-size:14px}
+.props div:nth-child(odd){color:var(--muted)}h3{font-size:16px;font-weight:600;margin:26px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.card{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-bottom:10px}.card b{font-weight:600}.card .st{color:var(--muted);font-size:13px}
+.kv{font-size:13px;margin-top:6px}.kv span{color:var(--muted)}textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:6px;padding:10px;font:inherit}
+.saved{color:var(--muted);font-size:12px}#graph svg{width:100%;height:680px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.legend{font-size:12px;color:var(--muted);margin-bottom:8px}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 12px}
+@media(max-width:760px){body{display:block}aside{width:auto;height:auto;position:static}main{padding:20px}td.hide{display:none}}
+</style></head>
+<body>
+<aside>
+  <div class="brand">👥 People of TFC</div>
+  <div class="nav" data-cat="" onclick="go('#/')">Everyone <small id="n-all"></small></div>
+  <div class="nav" data-graph onclick="go('#/graph')">Connection graph</div>
+  <div class="sec">Categories</div>
+  <div id="catnav"></div>
+  <div class="sec"></div>
+  <a class="nav" href="/logout">Log out</a>
+</aside>
+<main id="main"></main>
+<script>
+var CATS = ['Founders','Angels/Investors','Residency applicants','Event attendees','Waitlist','BITSians','Partners/Orgs'];
+var PEOPLE = [];
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function chip(c){return '<span class="chip c-'+c.split(' ')[0]+'">'+esc(c)+'</span>'}
+function go(h){location.hash=h}
+function api(u,o){return fetch(u,o).then(function(r){if(r.status==401)location='/login';return r.json()})}
+
+function nav(){
+  var counts={};PEOPLE.forEach(function(p){p.c.forEach(function(c){counts[c]=(counts[c]||0)+1})});
+  document.getElementById('n-all').textContent=PEOPLE.length;
+  document.getElementById('catnav').innerHTML=CATS.map(function(c){
+    return '<div class="nav" data-cat="'+esc(c)+'" onclick="go(\'#/c/'+encodeURIComponent(c)+'\')">'+chip(c)+'<small>'+(counts[c]||0)+'</small></div>'}).join('');
+}
+function mark(sel){document.querySelectorAll('aside .nav').forEach(function(n){n.classList.toggle('on',sel(n))})}
+
+function list(cat){
+  mark(function(n){return n.dataset.cat===cat});
+  var M=document.getElementById('main');
+  M.innerHTML='<h1>'+(cat?esc(cat):'Everyone')+'</h1><div class="sub" id="cnt"></div>'+
+    '<input class="search" id="q" placeholder="Search name, email, org, phone…" autofocus>'+
+    '<table><thead><tr><th>Name</th><th>Categories</th><th class="hide">Organisation</th><th class="hide">Email</th><th class="hide">Phone</th></tr></thead><tbody id="rows"></tbody></table>';
+  var base=PEOPLE.filter(function(p){return !cat||p.c.indexOf(cat)>=0});
+  var q=document.getElementById('q');q.value=sessionStorage.q||'';
+  function render(){
+    sessionStorage.q=q.value;var t=q.value.toLowerCase().trim();
+    var rows=base.filter(function(p){return !t||p.s.indexOf(t)>=0});
+    document.getElementById('cnt').textContent=rows.length+' of '+base.length+' people';
+    document.getElementById('rows').innerHTML=rows.map(function(p){
+      return '<tr class="row" onclick="go(\'#/p/'+p.id+'\')"><td class="name">'+esc(p.name)+'</td><td>'+p.c.map(chip).join('')+
+      '</td><td class="dim hide">'+esc(p.org)+'</td><td class="dim hide">'+esc(p.email)+'</td><td class="dim hide">'+esc(p.phone)+'</td></tr>'}).join('');
+  }
+  q.oninput=render;render();
+}
+
+function person(id){
+  mark(function(){return false});
+  api('/api/people/'+id).then(function(p){
+    var M=document.getElementById('main');
+    var props=[['Email',p.email&&'<a href="mailto:'+esc(p.email)+'">'+esc(p.email)+'</a>'],['Phone',p.phone&&'<a href="tel:'+esc(p.phone.replace(/ /g,''))+'">'+esc(p.phone)+'</a>'],
+      ['Organisation',esc(p.org)],['LinkedIn',p.linkedin&&'<a target="_blank" href="'+esc(p.linkedin)+'">'+esc(p.linkedin.replace(/^https?:\/\/(www\.)?/,''))+'</a>'],['Location',esc(p.location)]];
+    M.innerHTML='<div class="back" onclick="history.back()">← Back</div><h1 style="margin-top:14px">'+esc(p.name)+'</h1><div>'+p.cats.map(chip).join('')+'</div>'+
+      '<div class="props">'+props.map(function(x){return '<div>'+x[0]+'</div><div>'+(x[1]||'<span style="color:#c7c6c4">Empty</span>')+'</div>'}).join('')+'</div>'+
+      '<h3>Notes</h3><textarea id="notes" placeholder="Add notes…">'+esc(p.notes)+'</textarea><div class="saved" id="saved"></div>'+
+      '<h3>Sources &amp; events</h3>'+p.appearances.map(function(a){
+        return '<div class="card"><b>'+esc(a.source)+'</b> <span class="st">· '+esc(a.status||'')+'</span>'+
+          Object.keys(a.detail).map(function(k){var v=a.detail[k];return '<div class="kv"><span>'+esc(k)+':</span> '+(/^https?:/.test(v)?'<a target="_blank" style="color:var(--blue)" href="'+esc(v)+'">'+esc(v)+'</a>':esc(v))+'</div>'}).join('')+'</div>'}).join('')+
+      (p.sameOrg.length?'<h3>Same organisation</h3>'+p.sameOrg.map(function(o){return '<div class="card" style="cursor:pointer" onclick="go(\'#/p/'+o.id+'\')">'+esc(o.name)+'</div>'}).join(''):'');
+    var n=document.getElementById('notes'),t;
+    n.oninput=function(){clearTimeout(t);document.getElementById('saved').textContent='Saving…';t=setTimeout(function(){
+      api('/api/people/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({notes:n.value})}).then(function(){document.getElementById('saved').textContent='Saved'})},600)};
+  });
+}
+
+function graph(){
+  mark(function(n){return n.hasAttribute('data-graph')});
+  var M=document.getElementById('main');
+  M.innerHTML='<h1>Connection graph</h1><div class="sub">People linked to the events they joined and the organisations they belong to. Drag, zoom, click a person to open.</div>'+
+    '<input class="search" id="gq" placeholder="Highlight a name or org…"><div class="legend"><i style="background:#2383e2"></i>Event<i style="background:#d9730d"></i>Organisation<i style="background:#9b9a97"></i>Person</div><div id="graph"></div>';
+  api('/api/graph').then(function(d){
+    var nodes=[],links=[],orgs={};
+    d.events.forEach(function(e){nodes.push({id:'e'+e.id,label:e.name,t:'e'})});
+    var orgCount={};d.people.forEach(function(p){if(p.org){var k=p.org.toLowerCase();orgCount[k]=(orgCount[k]||0)+1}});
+    d.people.forEach(function(p){
+      var linked=false;
+      d.links.forEach(function(l){if(l.person_id===p.id){links.push({source:'p'+p.id,target:'e'+l.event_id});linked=true}});
+      if(p.org){var k=p.org.toLowerCase();if(orgCount[k]>1){if(!orgs[k]){orgs[k]=1;nodes.push({id:'o'+k,label:p.org,t:'o'})}links.push({source:'p'+p.id,target:'o'+k});linked=true}}
+      if(linked)nodes.push({id:'p'+p.id,pid:p.id,label:p.name,t:'p'});
+    });
+    var W=document.getElementById('graph').clientWidth,H=680;
+    var svg=d3.select('#graph').append('svg').attr('viewBox',[0,0,W,H]);var g=svg.append('g');
+    svg.call(d3.zoom().scaleExtent([.2,5]).on('zoom',function(e){g.attr('transform',e.transform)}));
+    var sim=d3.forceSimulation(nodes).force('link',d3.forceLink(links).id(function(n){return n.id}).distance(function(l){return l.target.t==='e'?90:30}))
+      .force('charge',d3.forceManyBody().strength(function(n){return n.t==='e'?-600:-25})).force('center',d3.forceCenter(W/2,H/2)).force('collide',d3.forceCollide(6));
+    var link=g.append('g').attr('stroke','#e3e2e0').selectAll('line').data(links).join('line');
+    var node=g.append('g').selectAll('g').data(nodes).join('g').style('cursor','pointer')
+      .call(d3.drag().on('start',function(e,n){if(!e.active)sim.alphaTarget(.3).restart();n.fx=n.x;n.fy=n.y}).on('drag',function(e,n){n.fx=e.x;n.fy=e.y}).on('end',function(e,n){if(!e.active)sim.alphaTarget(0);n.fx=null;n.fy=null}))
+      .on('click',function(e,n){if(n.pid)go('#/p/'+n.pid)});
+    node.append('circle').attr('r',function(n){return n.t==='e'?14:n.t==='o'?8:4}).attr('fill',function(n){return n.t==='e'?'#2383e2':n.t==='o'?'#d9730d':'#9b9a97'});
+    node.append('text').text(function(n){return n.label}).attr('x',function(n){return n.t==='e'?18:7}).attr('y',4)
+      .attr('font-size',function(n){return n.t==='e'?13:n.t==='o'?11:9}).attr('font-weight',function(n){return n.t==='p'?400:600})
+      .attr('fill',function(n){return n.t==='p'?'#9b9a97':'#37352f'});
+    node.append('title').text(function(n){return n.label});
+    sim.on('tick',function(){link.attr('x1',function(l){return l.source.x}).attr('y1',function(l){return l.source.y}).attr('x2',function(l){return l.target.x}).attr('y2',function(l){return l.target.y});
+      node.attr('transform',function(n){return 'translate('+n.x+','+n.y+')'})});
+    document.getElementById('gq').oninput=function(){var t=this.value.toLowerCase();node.attr('opacity',function(n){return !t||n.label.toLowerCase().indexOf(t)>=0?1:.15})};
+  });
+}
+
+function route(){
+  var h=location.hash||'#/',m;
+  if(h==='#/graph')return graph();
+  if((m=h.match(/^#\/p\/(\d+)/)))return person(m[1]);
+  if((m=h.match(/^#\/c\/(.+)/)))return list(decodeURIComponent(m[1]));
+  list('');
+}
+api('/api/people').then(function(rows){
+  PEOPLE=rows.map(function(p){p.c=p.cats?p.cats.split('|').sort(function(a,b){return CATS.indexOf(a)-CATS.indexOf(b)}):[];
+    p.s=[p.name,p.email,p.org,p.phone,p.location,p.cats,p.sources].join(' ').toLowerCase();return p});
+  nav();route();window.onhashchange=route;
+});
+</script>
+</body></html>

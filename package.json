@@ -1,0 +1,12 @@
+{
+  "name": "people-of-tfc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "import": "node scripts/import.mjs data",
+    "seed": "wrangler d1 execute people-of-tfc --remote --file data/seed.sql",
+    "migrate": "wrangler d1 migrations apply people-of-tfc --remote",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

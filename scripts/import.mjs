@@ -1,0 +1,131 @@
+// Reads the raw CSVs in data/ (never committed) and writes data/seed.sql.
+// Usage: node scripts/import.mjs [dataDir]
+import fs from 'node:fs';
+import path from 'node:path';
+
+const dir = process.argv[2] || 'data';
+const files = fs.readdirSync(dir);
+const find = (prefix) => {
+  const f = files.find((x) => x.startsWith(prefix) && x.endsWith('.csv'));
+  if (!f) { console.warn('missing source:', prefix); return []; }
+  return parseCsv(fs.readFileSync(path.join(dir, f), 'utf8').replace(/^﻿/, ''));
+};
+
+function parseCsv(text) {
+  const rows = []; let row = []; let cell = ''; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const header = rows.shift().map((h) => h.trim());
+  return rows.filter((r) => r.some((x) => x.trim())).map((r) => {
+    const o = {}; header.forEach((h, i) => { if (h) o[h] = (r[i] || '').trim(); }); o._raw = r; return o;
+  });
+}
+
+const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
+const normEmail = (e) => { e = clean(e).toLowerCase(); return /@/.test(e) ? e : ''; };
+const normPhone = (p) => { const d = (p || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
+const normName = (n) => clean(n).toLowerCase().replace(/^(mr|mrs|ms|dr|ca)\.?\s+/, '').replace(/[^a-z ]/g, '');
+const nullish = (s) => (/^(n\/?a|na|none|no|-|n\/w)$/i.test(clean(s)) ? '' : clean(s));
+const titleCase = (s) => clean(s).replace(/\b\w/g, (c) => c.toUpperCase());
+
+// ---- records -----------------------------------------------------------
+const recs = []; // {name,email,phone,org,linkedin,location,cats:[],source,event,status,detail}
+const add = (r) => { if (clean(r.name) || normEmail(r.email)) recs.push(r); };
+
+const EVENTS = {
+  launch: { name: 'TFC Launch (invite-only)', date: '' },
+  angels: { name: 'Angels Meet-up @ TFC', date: '2026-11' },
+  bits: { name: 'BITSians in Startups (HYD)', date: '2026-11' },
+};
+
+// TFC invites (Sheet1): invited guests from partner orgs
+for (const r of find('[main] TFC Invites with Contact Numbers - Sheet1')) {
+  const status = clean(r._raw[4] || '') || clean(r._raw[6] || '');
+  add({ name: r.Name, phone: r.Mobile, org: r.Organisation, cats: ['Partners/Orgs'],
+    source: 'TFC Invites', event: 'launch', status: status || 'invited', detail: { POC: r.POC, Status: r.Status, Note: clean(r._raw[6]) } });
+}
+// TFC attended list
+for (const r of find('[main] TFC Invites with Contact Numbers - Atteneded List')) {
+  add({ name: r.Name, org: r.Organisation, cats: ['Partners/Orgs', 'Event attendees'],
+    source: 'TFC Attended List', event: 'launch', status: 'attended', detail: { POC: r.POC, Attendance: r.Attendenance } });
+}
+// Residency applications (+ cofounders)
+for (const r of find('TheResidency_HYD_Cohort#2')) {
+  const org = nullish(r['entity list']).split(/[,(]/)[0] || '';
+  const name = `${r['first name']} ${r['last name']}`;
+  add({ name, email: r.email, org, linkedin: nullish(r.linkedin), location: clean(r['where do you live currently?']),
+    cats: ['Residency applicants', 'Founders'], source: 'Residency HYD Cohort #2', status: r.status,
+    detail: { Pitch: r.pitch, Details: r.details, 'How far': r['how far'], Accomplishments: r.accomplishments,
+      'Project link': r['project link'], Users: r['user count'], Fundraising: r['is fundraising'], 'Has revenue': r['has revenue'],
+      Vision: r["what's the ultimate vision you"] || '', Submitted: r.submitted, 'How heard': r['how heard'] } });
+  for (const k of ['1', '2']) {
+    const cn = `${r[`cofounder ${k} first name`] || ''} ${r[`cofounder ${k} last name`] || ''}`;
+    if (clean(cn) || normEmail(r[`cofounder ${k} email`])) add({ name: titleCase(cn), email: r[`cofounder ${k} email`], org,
+      cats: ['Residency applicants', 'Founders'], source: 'Residency HYD Cohort #2', status: `co-founder of ${clean(name)}`,
+      detail: { Accomplishments: r[`cofounder ${k} accomplishments`], 'Co-founder of': clean(name) } });
+  }
+}
+// Luma events
+for (const [prefix, ev, baseCats] of [['Angels Meet-up @ TFC', 'angels', ['Angels/Investors']], ['BITSians in Startups', 'bits', ['BITSians']]]) {
+  for (const r of find(prefix)) {
+    const cats = [...baseCats];
+    const ident = r['How do you identify yourself ?'] || '';
+    if (/founder/i.test(ident) && !/wannabe/i.test(ident)) cats.push('Founders');
+    if (/angel|investor|vc/i.test(ident)) cats.push('Angels/Investors');
+    const st = r.checked_in_at ? 'checked in' : r.approval_status;
+    if (/approved|checked/.test(st)) cats.push('Event attendees');
+    add({ name: r.name, email: r.email, phone: r.phone_number, linkedin: nullish(r['What is your LinkedIn profile?']), cats,
+      source: EVENTS[ev].name, event: ev, status: st,
+      detail: { 'BITS ID': nullish(r['Whats your BITS ID ?']), Identifies: ident, X: nullish(r['What is your X (Twitter) handle?']),
+        Instagram: nullish(r['What is your Instagram username?']), Registered: (r.created_at || '').slice(0, 10) } });
+  }
+}
+// Waitlist
+for (const r of find('waitlist-july12-signups')) {
+  add({ name: r['name (read from email)'], email: r.email, org: nullish(r.company), cats: ['Waitlist'], source: 'Waitlist (Jul 12)',
+    status: 'signed up', detail: { Website: r.website, 'Gets customers via': r['how they get customers today'], 'Signed up': r['signed up'] } });
+}
+
+// ---- dedupe (union-find on email / phone / name) ------------------------
+const parent = recs.map((_, i) => i);
+const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
+const seen = new Map();
+recs.forEach((r, i) => {
+  const n = normName(r.name);
+  const keys = [normEmail(r.email) && 'e:' + normEmail(r.email), normPhone(r.phone) && 'p:' + normPhone(r.phone),
+    n.includes(' ') && n.length > 5 && 'n:' + n, n && !n.includes(' ') && clean(r.org) && 'no:' + n + '|' + clean(r.org).toLowerCase()].filter(Boolean);
+  for (const k of keys) { if (seen.has(k)) parent[root(i)] = root(seen.get(k)); else seen.set(k, i); }
+});
+const groups = new Map();
+recs.forEach((r, i) => { const g = root(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
+
+const q = (v) => (v === null || v === undefined || v === '' ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
+const pick = (rs, f) => rs.map((r) => clean(r[f])).find(Boolean) || '';
+const out = ['DELETE FROM appearances;', 'DELETE FROM person_categories;', 'DELETE FROM events;', 'DELETE FROM people;'];
+Object.entries(EVENTS).forEach(([k, e], i) => { e.id = i + 1; out.push(`INSERT INTO events (id,name,date) VALUES (${e.id},${q(e.name)},${q(e.date)});`); });
+let pid = 0; const counts = {};
+for (const rs of groups.values()) {
+  pid++;
+  const name = rs.map((r) => clean(r.name)).sort((a, b) => b.length - a.length)[0] || pick(rs, 'email');
+  const phone = rs.map((r) => r.phone).find(normPhone);
+  out.push(`INSERT INTO people (id,name,email,phone,org,linkedin,location) VALUES (${pid},${q(name)},${q(rs.map((r) => normEmail(r.email)).find(Boolean))},${q(phone ? '+91 ' + normPhone(phone) : '')},${q(pick(rs, 'org'))},${q(pick(rs, 'linkedin'))},${q(pick(rs, 'location'))});`);
+  for (const c of new Set(rs.flatMap((r) => r.cats))) { out.push(`INSERT INTO person_categories VALUES (${pid},${q(c)});`); counts[c] = (counts[c] || 0) + 1; }
+  for (const r of rs) {
+    const d = Object.fromEntries(Object.entries(r.detail || {}).filter(([, v]) => clean(v)));
+    out.push(`INSERT INTO appearances (person_id,source,event_id,status,detail) VALUES (${pid},${q(r.source)},${r.event ? EVENTS[r.event].id : 'NULL'},${q(r.status)},${q(JSON.stringify(d))});`);
+  }
+}
+fs.writeFileSync(path.join(dir, 'seed.sql'), out.join('\n') + '\n');
+console.log(`records ${recs.length} -> people ${pid}`);
+console.log(counts);
