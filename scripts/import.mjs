@@ -58,26 +58,26 @@ for (const r of find('[main] TFC Invites with Contact Numbers - Sheet1')) {
 // TFC attended list
 for (const r of find('[main] TFC Invites with Contact Numbers - Atteneded List')) {
   add({ name: r.Name, org: r.Organisation, cats: ['Partners/Orgs', 'Event attendees'],
-    source: 'TFC Attended List', event: 'launch', status: 'attended', detail: { POC: r.POC, Attendance: r.Attendenance } });
+    source: 'Attended', event: 'launch', status: 'attended', detail: { POC: r.POC, Attendance: r.Attendenance } });
 }
 // Residency applications (+ cofounders)
 for (const r of find('TheResidency_HYD_Cohort#2')) {
   const org = nullish(r['entity list']).split(/[,(]/)[0] || '';
   const name = `${r['first name']} ${r['last name']}`;
   add({ name, email: r.email, org, linkedin: nullish(r.linkedin), location: clean(r['where do you live currently?']),
-    cats: ['Residency applicants', 'Founders'], source: 'Residency HYD Cohort #2', status: r.status,
+    cats: ['Residency applicants', 'Founders'], source: 'Residency Cohort 2', status: r.status,
     detail: { Pitch: r.pitch, Details: r.details, 'How far': r['how far'], Accomplishments: r.accomplishments,
       'Project link': r['project link'], Users: r['user count'], Fundraising: r['is fundraising'], 'Has revenue': r['has revenue'],
       Vision: r["what's the ultimate vision you"] || '', Submitted: r.submitted, 'How heard': r['how heard'] } });
   for (const k of ['1', '2']) {
     const cn = `${r[`cofounder ${k} first name`] || ''} ${r[`cofounder ${k} last name`] || ''}`;
     if (clean(cn) || normEmail(r[`cofounder ${k} email`])) add({ name: titleCase(cn), email: r[`cofounder ${k} email`], org,
-      cats: ['Residency applicants', 'Founders'], source: 'Residency HYD Cohort #2', status: `co-founder of ${clean(name)}`,
+      cats: ['Residency applicants', 'Founders'], source: 'Residency Cohort 2', status: `co-founder of ${clean(name)}`,
       detail: { Accomplishments: r[`cofounder ${k} accomplishments`], 'Co-founder of': clean(name) } });
   }
 }
 // Luma events
-for (const [prefix, ev, baseCats] of [['Angels Meet-up @ TFC', 'angels', ['Angels/Investors']], ['BITSians in Startups', 'bits', ['BITSians']]]) {
+for (const [prefix, ev, baseCats, srcName] of [['Angels Meet-up @ TFC', 'angels', ['Angels/Investors'], 'Angels Meet-up'], ['BITSians in Startups', 'bits', ['BITSians'], 'BITSians in Startups']]) {
   for (const r of find(prefix)) {
     const cats = [...baseCats];
     const ident = r['How do you identify yourself ?'] || '';
@@ -86,14 +86,39 @@ for (const [prefix, ev, baseCats] of [['Angels Meet-up @ TFC', 'angels', ['Angel
     const st = r.checked_in_at ? 'checked in' : r.approval_status;
     if (/approved|checked/.test(st)) cats.push('Event attendees');
     add({ name: r.name, email: r.email, phone: r.phone_number, linkedin: nullish(r['What is your LinkedIn profile?']), cats,
-      source: EVENTS[ev].name, event: ev, status: st,
+      source: srcName, event: ev, status: st,
       detail: { 'BITS ID': nullish(r['Whats your BITS ID ?']), Identifies: ident, X: nullish(r['What is your X (Twitter) handle?']),
         Instagram: nullish(r['What is your Instagram username?']), Registered: (r.created_at || '').slice(0, 10) } });
   }
 }
+// Social Media Circle: two side-by-side lists (name, x id, followers, who'll nudge)
+for (const r of find('TFC Social Media Circle')) {
+  for (const o of [0, 5]) {
+    const x = r._raw; const name = clean(x[o]);
+    if (!name || name === '-') continue;
+    const handle = clean(x[o + 1]).replace(/^@$/, '');
+    add({ name: titleCase(name), cats: [], source: 'Social Media Circle', status: 'can push on X',
+      detail: { X: handle, Followers: clean(x[o + 2]), "Who'll nudge": nullish(x[o + 3]) } });
+  }
+}
+// MSR contacts: founders presented to MSR (Demo Day)
+for (const r of find('MSR Contacts for TFC Founders')) {
+  const contact = r['Email/Phone Number'] || '';
+  const email = (contact.match(/[\w.+-]+@[\w.-]+\.\w+/) || [''])[0];
+  const phone = contact.split('|').map((x) => x.trim()).find((x) => normPhone(x) && !/@/.test(x)) || '';
+  const links = (r['Website/ One Pager Link'] || '').split('|').map(clean);
+  add({ name: titleCase(r['Founder Name']), email, phone, org: clean(r['Name of Startup']), cats: ['Founders'], source: 'MSR Contacts', status: 'demo day founder',
+    detail: { Sector: r['Sector of Startup'], 'One-liner': r['Startup one liner'], Website: links[0], 'One pager': links[1], 'Demo Day comments': r['Comments during Demo Day'], Remarks: r['Comments/Remarks'] } });
+}
+// Angel meet-up invite list
+for (const r of find('Angel Meet-up Invites')) {
+  const att = /^y/i.test(r.Attended);
+  add({ name: r.Name, phone: r.Contact, email: /@/.test(r.Contact) ? r.Contact : '', org: r.Org, cats: ['Angels/Investors'].concat(att ? ['Event attendees'] : []),
+    source: 'Angel Meet-up Invites', event: 'angels', status: att ? 'invited · attended' : 'invited', detail: { 'Investor type': r['Investor Type'], POC: r.POC, Attended: r.Attended } });
+}
 // Waitlist
 for (const r of find('waitlist-july12-signups')) {
-  add({ name: r['name (read from email)'], email: r.email, org: nullish(r.company), cats: ['Waitlist'], source: 'Waitlist (Jul 12)',
+  add({ name: r['name (read from email)'], email: r.email, org: nullish(r.company), cats: ['Waitlist'], source: 'Waitlist Jul 12',
     status: 'signed up', detail: { Website: r.website, 'Gets customers via': r['how they get customers today'], 'Signed up': r['signed up'] } });
 }
 
@@ -132,4 +157,4 @@ for (const rs of groups.values()) {
 out.push(`DELETE FROM people WHERE id > ${pid};`);
 fs.writeFileSync(path.join(dir, 'seed.sql'), out.join('\n') + '\n');
 console.log(`records ${recs.length} -> people ${pid}`);
-console.log(counts);
+const sc = {}; recs.forEach((r) => { sc[r.source] = (sc[r.source] || 0) + 1; }); console.log(counts); console.log('rows per sheet', sc);
