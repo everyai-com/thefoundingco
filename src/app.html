@@ -96,6 +96,7 @@ function graph(){
   var M=document.getElementById('main');
   M.innerHTML='<h1>Connection graph</h1><div class="sub">People linked to the events they joined and the organisations they belong to. Drag, zoom, click a person to open.</div>'+
     '<input class="search" id="gq" placeholder="Highlight a name or org…"><div class="legend"><i style="background:#2383e2"></i>Event<i style="background:#d9730d"></i>Organisation<i style="background:#9b9a97"></i>Person</div><div id="graph"></div>';
+  if(!document.getElementById('gcss')){var st=document.createElement('style');st.id='gcss';st.textContent='#graph .pl{display:none}#graph.q .pl{display:block}';document.head.appendChild(st)}
   api('/api/graph').then(function(d){
     var nodes=[],links=[],orgs={};
     d.events.forEach(function(e){nodes.push({id:'e'+e.id,label:e.name,t:'e'})});
@@ -110,19 +111,20 @@ function graph(){
     var svg=d3.select('#graph').append('svg').attr('viewBox',[0,0,W,H]);var g=svg.append('g');
     svg.call(d3.zoom().scaleExtent([.2,5]).on('zoom',function(e){g.attr('transform',e.transform)}));
     var sim=d3.forceSimulation(nodes).force('link',d3.forceLink(links).id(function(n){return n.id}).distance(function(l){return l.target.t==='e'?90:30}))
-      .force('charge',d3.forceManyBody().strength(function(n){return n.t==='e'?-600:-25})).force('center',d3.forceCenter(W/2,H/2)).force('collide',d3.forceCollide(6));
+      .force('charge',d3.forceManyBody().strength(function(n){return n.t==='e'?-600:-25})).force('x',d3.forceX(W/2).strength(.06)).force('y',d3.forceY(H/2).strength(.06)).force('collide',d3.forceCollide(6));
     var link=g.append('g').attr('stroke','#e3e2e0').selectAll('line').data(links).join('line');
     var node=g.append('g').selectAll('g').data(nodes).join('g').style('cursor','pointer')
       .call(d3.drag().on('start',function(e,n){if(!e.active)sim.alphaTarget(.3).restart();n.fx=n.x;n.fy=n.y}).on('drag',function(e,n){n.fx=e.x;n.fy=e.y}).on('end',function(e,n){if(!e.active)sim.alphaTarget(0);n.fx=null;n.fy=null}))
       .on('click',function(e,n){if(n.pid)go('#/p/'+n.pid)});
     node.append('circle').attr('r',function(n){return n.t==='e'?14:n.t==='o'?8:4}).attr('fill',function(n){return n.t==='e'?'#2383e2':n.t==='o'?'#d9730d':'#9b9a97'});
-    node.append('text').text(function(n){return n.label}).attr('x',function(n){return n.t==='e'?18:7}).attr('y',4)
+    node.append('text').attr('class',function(n){return n.t==='p'?'pl':''}).text(function(n){return n.label}).attr('x',function(n){return n.t==='e'?18:7}).attr('y',4)
       .attr('font-size',function(n){return n.t==='e'?13:n.t==='o'?11:9}).attr('font-weight',function(n){return n.t==='p'?400:600})
       .attr('fill',function(n){return n.t==='p'?'#9b9a97':'#37352f'});
+    node.on('mouseenter',function(){d3.select(this).select('.pl').style('display','block')}).on('mouseleave',function(){d3.select(this).select('.pl').style('display',null)});
     node.append('title').text(function(n){return n.label});
     sim.on('tick',function(){link.attr('x1',function(l){return l.source.x}).attr('y1',function(l){return l.source.y}).attr('x2',function(l){return l.target.x}).attr('y2',function(l){return l.target.y});
       node.attr('transform',function(n){return 'translate('+n.x+','+n.y+')'})});
-    document.getElementById('gq').oninput=function(){var t=this.value.toLowerCase();node.attr('opacity',function(n){return !t||n.label.toLowerCase().indexOf(t)>=0?1:.15})};
+    document.getElementById('gq').oninput=function(){var t=this.value.toLowerCase();document.getElementById('graph').classList.toggle('q',!!t);node.attr('opacity',function(n){return !t||n.label.toLowerCase().indexOf(t)>=0?1:.15})};
   });
 }
 
