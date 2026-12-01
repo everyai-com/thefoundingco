@@ -33,8 +33,22 @@ export default {
     }
 
     const db = env.DB;
+    const body = async () => { try { return await req.json(); } catch { return {}; } };
+    const splitTags = (t) => String(t || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
+    const color = (c) => (COLORS.includes(c) ? c : 'gray');
+
+    if (p === '/api/people' && req.method === 'POST') {
+      const b = await body();
+      const name = String(b.name || '').trim().slice(0, 200) || 'Untitled';
+      const r = await db.prepare('SELECT MAX(id) m FROM people WHERE id >= 1000000').first();
+      const id = Math.max(1000000, (r && r.m) || 0) + 1;
+      await db.prepare("INSERT INTO people (id,name,manual,edited,notes,tags,extra) VALUES (?,?,1,1,'','','{}')").bind(id, name).run();
+      for (const c of (Array.isArray(b.cats) ? b.cats : [])) await db.prepare('INSERT OR IGNORE INTO person_categories VALUES (?,?)').bind(id, String(c)).run();
+      return json({ id });
+    }
     if (p === '/api/people') {
-      const { results } = await db.prepare(`SELECT p.id,p.name,p.email,p.phone,p.org,p.location,p.linkedin,p.notes,p.tags,
+      const { results } = await db.prepare(`SELECT p.id,p.name,p.email,p.phone,p.org,p.location,p.linkedin,p.notes,p.tags,p.extra,p.manual,p.li_candidate,
         (SELECT group_concat(DISTINCT e.name) FROM appearances a JOIN events e ON e.id=a.event_id WHERE a.person_id=p.id) events,
         (SELECT group_concat(category,'|') FROM person_categories c WHERE c.person_id=p.id) cats,
         (SELECT group_concat(DISTINCT source) FROM appearances a WHERE a.person_id=p.id) sources,
@@ -42,13 +56,118 @@ export default {
         FROM people p ORDER BY p.name COLLATE NOCASE`).all();
       return json(results);
     }
-    let m = p.match(/^\/api\/people\/(\d+)$/);
+    if (p === '/api/meta') {
+      // any tag typed before tags had colours gets a row
+      const all = (await db.prepare("SELECT tags FROM people WHERE tags<>''").all()).results.flatMap((r) => splitTags(r.tags));
+      const known = new Set((await db.prepare('SELECT name FROM tags').all()).results.map((r) => r.name.toLowerCase()));
+      const missing = [...new Set(all)].filter((t) => !known.has(t.toLowerCase()));
+      if (missing.length) await db.batch(missing.map((t) => db.prepare("INSERT OR IGNORE INTO tags (name,color) VALUES (?, 'gray')").bind(t)));
+      const roles = (await db.prepare('SELECT name,color FROM roles ORDER BY pos,name').all()).results;
+      const used = (await db.prepare('SELECT DISTINCT category FROM person_categories').all()).results.map((r) => r.category).filter((c) => !roles.some((r) => r.name === c));
+      return json({
+        tags: (await db.prepare('SELECT name,color FROM tags ORDER BY name COLLATE NOCASE').all()).results,
+        roles: roles.concat(used.map((name) => ({ name, color: 'gray' }))),
+        fields: (await db.prepare('SELECT * FROM fields ORDER BY pos,rowid').all()).results.map((f) => ({ ...f, options: JSON.parse(f.options || '[]') })),
+      });
+    }
+    // tags: create / recolour / rename (rewrites every person) / delete
+    if (p === '/api/tags' && req.method === 'POST') {
+      const b = await body();
+      const name = String(b.name || '').replace(/,/g, ' ').trim().slice(0, 60);
+      if (!name) return json({ error: 'name' }, 400);
+      if (b.from && b.from !== name) {
+        const rows = (await db.prepare("SELECT id,tags FROM people WHERE tags LIKE ?").bind('%' + b.from + '%').all()).results;
+        const st = [];
+        for (const r of rows) {
+          const t = splitTags(r.tags); if (!t.some((x) => x.toLowerCase() === b.from.toLowerCase())) continue;
+          const n = [...new Set(t.map((x) => (x.toLowerCase() === b.from.toLowerCase() ? name : x)))];
+          st.push(db.prepare('UPDATE people SET tags=? WHERE id=?').bind(n.join(', '), r.id));
+        }
+        const old = await db.prepare('SELECT color FROM tags WHERE name=?').bind(b.from).first();
+        st.push(db.prepare('DELETE FROM tags WHERE name=?').bind(b.from));
+        st.push(db.prepare('INSERT OR REPLACE INTO tags (name,color) VALUES (?,?)').bind(name, color(b.color || (old && old.color))));
+        await db.batch(st);
+      } else await db.prepare('INSERT INTO tags (name,color) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET color=excluded.color').bind(name, color(b.color)).run();
+      return json({ ok: true });
+    }
+    let m = p.match(/^\/api\/tags\/(.+)$/);
+    if (m && req.method === 'DELETE') {
+      const name = decodeURIComponent(m[1]);
+      const rows = (await db.prepare('SELECT id,tags FROM people WHERE tags LIKE ?').bind('%' + name + '%').all()).results;
+      const st = rows.map((r) => db.prepare('UPDATE people SET tags=? WHERE id=?').bind(splitTags(r.tags).filter((x) => x.toLowerCase() !== name.toLowerCase()).join(', '), r.id));
+      st.push(db.prepare('DELETE FROM tags WHERE name=?').bind(name));
+      await db.batch(st);
+      return json({ ok: true });
+    }
+    // roles (categories): create / recolour / rename / delete
+    if (p === '/api/roles' && req.method === 'POST') {
+      const b = await body();
+      const name = String(b.name || '').replace(/\|/g, '/').trim().slice(0, 60);
+      if (!name) return json({ error: 'name' }, 400);
+      const pos = ((await db.prepare('SELECT MAX(pos) m FROM roles').first()) || {}).m ?? -1;
+      if (b.from && b.from !== name) {
+        const old = await db.prepare('SELECT color,pos FROM roles WHERE name=?').bind(b.from).first();
+        await db.batch([
+          db.prepare('INSERT OR IGNORE INTO person_categories SELECT person_id,? FROM person_categories WHERE category=?').bind(name, b.from),
+          db.prepare('DELETE FROM person_categories WHERE category=?').bind(b.from),
+          db.prepare('DELETE FROM roles WHERE name=?').bind(b.from),
+          db.prepare('INSERT OR REPLACE INTO roles (name,color,pos) VALUES (?,?,?)').bind(name, color(b.color || (old && old.color)), old ? old.pos : pos + 1),
+          db.prepare('UPDATE role_alias SET new=? WHERE new=?').bind(name, b.from),
+          db.prepare('INSERT OR REPLACE INTO role_alias (old,new) VALUES (?,?)').bind(b.from, name),
+        ]);
+      } else await db.prepare('INSERT INTO roles (name,color,pos) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET color=excluded.color').bind(name, color(b.color), pos + 1).run();
+      return json({ ok: true });
+    }
+    m = p.match(/^\/api\/roles\/(.+)$/);
+    if (m && req.method === 'DELETE') {
+      const name = decodeURIComponent(m[1]);
+      await db.batch([db.prepare('DELETE FROM person_categories WHERE category=?').bind(name), db.prepare('DELETE FROM roles WHERE name=?').bind(name),
+        db.prepare('UPDATE role_alias SET new=NULL WHERE new=?').bind(name), db.prepare('INSERT OR REPLACE INTO role_alias (old,new) VALUES (?,NULL)').bind(name)]);
+      return json({ ok: true });
+    }
+    // custom columns
+    if (p === '/api/fields' && req.method === 'POST') {
+      const b = await body();
+      const TYPES = ['text', 'number', 'select', 'multi', 'url', 'date', 'checkbox'];
+      const id = b.id || 'f' + Date.now().toString(36);
+      const pos = ((await db.prepare('SELECT MAX(pos) m FROM fields').first()) || {}).m ?? -1;
+      await db.prepare(`INSERT INTO fields (id,name,type,options,pos) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,type=excluded.type,options=excluded.options`)
+        .bind(id, String(b.name || 'Column').slice(0, 60), TYPES.includes(b.type) ? b.type : 'text', JSON.stringify(Array.isArray(b.options) ? b.options : []), pos + 1).run();
+      return json({ id });
+    }
+    m = p.match(/^\/api\/fields\/([\w-]+)$/);
+    if (m && req.method === 'DELETE') {
+      await db.batch([db.prepare('DELETE FROM fields WHERE id=?').bind(m[1]), db.prepare("UPDATE people SET extra=json_remove(extra,'$.' || ?) WHERE json_extract(extra,'$.' || ?) IS NOT NULL").bind(m[1], m[1])]);
+      return json({ ok: true });
+    }
+    m = p.match(/^\/api\/people\/(\d+)\/linkedin$/);
+    if (m && req.method === 'POST') return json(await findLinkedIn(env, db, +m[1]));
+    m = p.match(/^\/api\/people\/(\d+)$/);
     if (m) {
       const id = +m[1];
+      if (req.method === 'DELETE') { await db.batch(['people WHERE id', 'person_categories WHERE person_id', 'appearances WHERE person_id', 'person_identifiers WHERE person_id'].map((t) => db.prepare(`DELETE FROM ${t}=?`).bind(id))); return json({ ok: true }); }
       if (req.method === 'POST') {
-        const b = await req.json();
-        if ('notes' in b) await db.prepare('UPDATE people SET notes=? WHERE id=?').bind(String(b.notes || '').slice(0, 20000), id).run();
-        if ('tags' in b) await db.prepare('UPDATE people SET tags=? WHERE id=?').bind(String(b.tags || '').slice(0, 2000), id).run();
+        const b = await body();
+        const st = [];
+        if ('notes' in b) st.push(db.prepare('UPDATE people SET notes=? WHERE id=?').bind(String(b.notes || '').slice(0, 20000), id));
+        if ('tags' in b) {
+          const t = Array.isArray(b.tags) ? b.tags : splitTags(b.tags);
+          st.push(db.prepare('UPDATE people SET tags=? WHERE id=?').bind([...new Set(t.map((x) => String(x).replace(/,/g, ' ').trim()).filter(Boolean))].join(', ').slice(0, 2000), id));
+          for (const x of t) st.push(db.prepare("INSERT OR IGNORE INTO tags (name,color) VALUES (?, 'gray')").bind(String(x).replace(/,/g, ' ').trim()));
+        }
+        for (const f of ['name', 'email', 'phone', 'org', 'linkedin', 'location']) if (f in b) st.push(db.prepare(`UPDATE people SET ${f}=?, edited=1 WHERE id=?`).bind(String(b[f] ?? '').trim().slice(0, 500), id));
+        if ('li_candidate' in b) st.push(db.prepare('UPDATE people SET li_candidate=? WHERE id=?').bind(b.li_candidate ? JSON.stringify(b.li_candidate) : '', id));
+        if (b.extra && typeof b.extra === 'object') for (const [k, v] of Object.entries(b.extra)) {
+          if (!/^[\w-]+$/.test(k)) continue;
+          st.push(v === null || v === '' || (Array.isArray(v) && !v.length)
+            ? db.prepare("UPDATE people SET extra=json_remove(extra,'$.' || ?) WHERE id=?").bind(k, id)
+            : db.prepare("UPDATE people SET extra=json_set(extra,'$.' || ?, json(?)) WHERE id=?").bind(k, JSON.stringify(v), id));
+        }
+        if (Array.isArray(b.cats)) {
+          st.push(db.prepare('DELETE FROM person_categories WHERE person_id=?').bind(id));
+          for (const c of new Set(b.cats)) st.push(db.prepare('INSERT INTO person_categories VALUES (?,?)').bind(id, String(c)));
+        }
+        if (st.length) await db.batch(st);
         return json({ ok: true });
       }
       const person = await db.prepare('SELECT * FROM people WHERE id=?').bind(id).first();
@@ -68,3 +187,34 @@ export default {
     return new Response('Not found', { status: 404 });
   },
 };
+
+// "Find LinkedIn": one TinyFish web-agent run, on demand. Returns a candidate for the person to confirm; nothing is saved
+// to linkedin until they press Confirm (the candidate itself is kept so it isn't lost on reload).
+async function findLinkedIn(env, db, id) {
+  const p = await db.prepare('SELECT name,org,location,email FROM people WHERE id=?').bind(id).first();
+  if (!p) return { error: 'not found' };
+  let key = '';
+  try { key = env.TINYFISH_API_KEY ? (typeof env.TINYFISH_API_KEY === 'string' ? env.TINYFISH_API_KEY : await env.TINYFISH_API_KEY.get()) : ''; } catch { key = ''; }
+  if (!key) return { error: 'TinyFish key not configured' };
+  const city = p.location || 'Hyderabad';
+  const who = [p.name, p.org, city].filter(Boolean).join(' ');
+  const goal = `Find the LinkedIn profile of this person: name "${p.name}"${p.org ? `, works at "${p.org}"` : ''}, based in or around ${city}, India. ` +
+    `Search the results page for linkedin.com/in/ links. Pick the single best match by name, company and city. Do not log in. ` +
+    `Return JSON only: {"url": "https://www.linkedin.com/in/...", "headline": "their headline as shown", "location": "as shown", "confidence": 0-100, "reason": "one short sentence"}. ` +
+    `If nothing plausible, return {"url": "", "confidence": 0, "reason": "why"}.`;
+  const r = await fetch('https://agent.tinyfish.ai/v1/automation/run', {
+    method: 'POST', headers: { 'X-API-Key': key, 'content-type': 'application/json' },
+    body: JSON.stringify({ url: 'https://duckduckgo.com/html/?q=' + encodeURIComponent(who + ' site:linkedin.com/in'), goal }),
+  });
+  const txt = await r.text();
+  if (!r.ok) return { error: `TinyFish ${r.status}: ${txt.slice(0, 200)}` };
+  let d; try { d = JSON.parse(txt); } catch { return { error: 'TinyFish returned no JSON' }; }
+  let res = d.resultJson ?? d.result ?? d;
+  if (typeof res === 'string') { try { res = JSON.parse(res.match(/\{[\s\S]*\}/)?.[0] || '{}'); } catch { res = {}; } }
+  if (res && res.result && typeof res.result === 'object') res = res.result;
+  const url = String(res.url || '').match(/^https?:\/\/([a-z]+\.)?linkedin\.com\/in\/[^\s"'?#]+/i)?.[0] || '';
+  const cand = { url, headline: String(res.headline || '').slice(0, 300), location: String(res.location || '').slice(0, 120),
+    confidence: url ? Math.max(0, Math.min(100, +res.confidence || 0)) : 0, reason: String(res.reason || '').slice(0, 300), at: new Date().toISOString() };
+  await db.prepare('UPDATE people SET li_candidate=? WHERE id=?').bind(JSON.stringify(cand), id).run();
+  return cand;
+}
