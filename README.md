@@ -37,3 +37,16 @@ in the app (`manual=1`, ids ≥ 1000000) are never touched. Renamed roles follow
 npx wrangler secret put APP_PASSWORD
 npm run deploy
 ```
+
+## The Founding Co Toolkit codes
+Each person page has a **The Founding Co Toolkit** section. Use it to issue a member's personal access code for the
+members-only MCP server (everyai-com/tfc-toolkit), show whether they have one and when they last used it, and revoke it.
+The code is shown once with a copyable onboarding message. It is never stored here; the toolkit keeps only a hash.
+One live code per person (`directory_id = tfc-person-<id>`).
+
+Setup, only once the owner approves giving codes to members:
+```sh
+# wrangler.toml [vars]: TOOLKIT_URL = "https://tfc-toolkit.everyai-com.workers.dev"
+npx wrangler secret put TOOLKIT_ADMIN_KEY   # the toolkit's ADMIN_KEY
+```
+Without these, the section reads "isn't connected yet", and nothing is called.

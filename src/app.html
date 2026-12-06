@@ -484,6 +484,7 @@ function peek(id,find){
         '<div class="props">'+props.map(function(c){var h=cellHTML(p,c,1);if(c.k==='linkedin'&&!p.linkedin)h='';
           return '<div>'+esc(c.l)+'</div><div><div class="pv" data-k="'+esc(c.k)+'">'+(h||'<span style="color:#c7c6c4">Empty</span>')+'</div>'+
             (c.k==='linkedin'?(!p.cand||p.cand.error||!p.cand.url&&!p.cand.loading?'<button class="btn act" data-find style="padding-left:0">🔎 Find LinkedIn</button>':'')+candHTML(p):'')+'</div>'}).join('')+'</div>'+
+        '<h3>The Founding Co Toolkit</h3>'+tkHTML(p)+
         '<h3>Notes</h3><textarea id="notes" placeholder="Add notes…">'+esc(p.notes)+'</textarea><div class="saved" id="saved"></div>'+
         (d.appearances.length?'<h3>Sources &amp; events</h3>':'')+d.appearances.map(function(a){
           return '<div class="card"><b>'+esc(a.source)+'</b> <span class="st">· '+esc(a.status||'')+'</span>'+
@@ -496,6 +497,10 @@ function peek(id,find){
       var p=row;
       if(e.target.closest('a'))return;
       if(e.target.closest('[data-find]'))return findLinkedIn(p,render);
+      if(e.target.closest('[data-tk-load]'))return tk(p,render);
+      if(e.target.closest('[data-tk-issue]'))return tk(p,render,'POST');
+      if(e.target.closest('[data-tk-revoke]')){if(confirm('Revoke '+(p.name||'this person')+'’s toolkit code? Their connected apps stop working.'))tk(p,render,'POST','/revoke');return}
+      if(e.target.closest('[data-tk-copy]')){var t=p.tk;navigator.clipboard.writeText('Your Founding Co Toolkit is ready.\n\n1. In Claude (or ChatGPT/Cursor), add a custom connector with this URL: '+t.connect_url+'\n2. Click Connect and enter your name and this personal code: '+t.code+'\n\nKeep the code to yourself.');e.target.textContent='Copied';return}
       if(e.target.closest('[data-confirm]')){var url=p.cand.url;setVal(p,col('linkedin'),url);p.cand=null;patch(p.id,{li_candidate:null});render();return refresh()}
       if(e.target.closest('[data-dismiss]')){p.cand=null;patch(p.id,{li_candidate:null});render();return refresh()}
       if(e.target.closest('[data-delp]')){if(confirm('Delete '+(p.name||'this person')+'?')){api('/api/people/'+p.id,{method:'DELETE'});PEOPLE.splice(PEOPLE.indexOf(p),1);closePeek();refresh()}return}
@@ -508,8 +513,26 @@ function peek(id,find){
       i.onkeydown=function(k){k.stopPropagation();if(k.key==='Enter')done(true);if(k.key==='Escape')done(false)};i.onblur=function(){done(true)};
     };
     render();
+    if(!row.tk||row.tk.code)tk(row,render);
     if(find&&!(row.cand&&row.cand.url))findLinkedIn(row,render);
   });
+}
+/* ---------- The Founding Co Toolkit: member access code ---------- */
+function tkHTML(p){
+  var t=p.tk;if(!t)return '<div class="cand" style="color:var(--muted)">Loading…</div>';
+  if(t.loading)return '<div class="cand">Working…</div>';
+  if(t.error)return '<div class="cand">Couldn’t reach the toolkit: '+esc(t.error)+' <button class="btn" data-tk-load>Try again</button></div>';
+  if(!t.configured)return '<div class="cand" style="color:var(--muted)">The toolkit isn’t connected to this directory yet (TOOLKIT_URL / TOOLKIT_ADMIN_KEY).</div>';
+  if(t.code)return '<div class="cand"><div><b>Access code for '+esc(p.name)+'</b> (shown once, it isn’t stored here):</div>'+
+    '<div style="margin:6px 0"><code style="font-size:14px;user-select:all">'+esc(t.code)+'</code> <button class="btn" data-tk-copy>Copy message</button></div>'+
+    '<div style="color:var(--muted)">Connect URL: '+esc(t.connect_url)+'. In Claude: Settings → Connectors → Add custom connector, then Connect and enter the code.</div></div>';
+  if(t.member)return '<div class="cand">Has a toolkit code since '+esc(t.member.created_at.slice(0,10))+(t.member.last_used_at?' · last used '+esc(t.member.last_used_at.slice(0,10)):' · not used yet')+
+    ' <button class="btn" data-tk-revoke>Revoke</button></div>';
+  return '<div class="cand">No toolkit code yet. <button class="btn pri" data-tk-issue>🔑 Get toolkit code</button></div>';
+}
+function tk(p,rerender,method,path){
+  p.tk={loading:1};rerender();
+  api('/api/people/'+p.id+'/toolkit'+(path||''),method?{method:method}:undefined).then(function(r){p.tk=r;rerender()}).catch(function(e){p.tk={error:String(e)};rerender()});
 }
 function closePeek(){document.getElementById('peek').classList.remove('open')}
 

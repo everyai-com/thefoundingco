@@ -140,6 +140,8 @@ export default {
       await db.batch([db.prepare('DELETE FROM fields WHERE id=?').bind(m[1]), db.prepare("UPDATE people SET extra=json_remove(extra,'$.' || ?) WHERE json_extract(extra,'$.' || ?) IS NOT NULL").bind(m[1], m[1])]);
       return json({ ok: true });
     }
+    m = p.match(/^\/api\/people\/(\d+)\/toolkit(\/revoke)?$/);
+    if (m) return json(await toolkit(env, db, +m[1], req.method, !!m[2]));
     m = p.match(/^\/api\/people\/(\d+)\/linkedin$/);
     if (m && req.method === 'POST') return json(await findLinkedIn(env, db, +m[1]));
     m = p.match(/^\/api\/people\/(\d+)$/);
@@ -217,4 +219,42 @@ async function findLinkedIn(env, db, id) {
     confidence: url ? Math.max(0, Math.min(100, +res.confidence || 0)) : 0, reason: String(res.reason || '').slice(0, 300), at: new Date().toISOString() };
   await db.prepare('UPDATE people SET li_candidate=? WHERE id=?').bind(JSON.stringify(cand), id).run();
   return cand;
+}
+
+// The Founding Co Toolkit (everyai-com/tfc-toolkit): issue / show / revoke a member's personal access code from their
+// person page. The toolkit stores only a hash; the code is returned once here and never saved in this directory.
+// Needs var TOOLKIT_URL and secret TOOLKIT_ADMIN_KEY (the toolkit's ADMIN_KEY); without them the button says so.
+async function toolkit(env, db, id, method, revoke) {
+  const base = String(env.TOOLKIT_URL || '').replace(/\/+$/, '');
+  if (!base || !env.TOOLKIT_ADMIN_KEY) return { configured: false };
+  const person = await db.prepare('SELECT id,name FROM people WHERE id=?').bind(id).first();
+  if (!person) return { error: 'not found' };
+  const dir = `tfc-person-${id}`;
+  const call = async (path, init = {}) => {
+    const r = await fetch(base + path, { ...init, headers: { authorization: `Bearer ${env.TOOLKIT_ADMIN_KEY}`, 'content-type': 'application/json' } });
+    const d = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, d };
+  };
+  const current = async () => {
+    const r = await call('/admin/members');
+    if (!r.ok) throw new Error(`toolkit ${r.status}`);
+    return (r.d.members || []).filter((x) => x.directory_id === dir && !x.revoked_at)[0] || null;
+  };
+  const pub = (x) => x && { id: x.id, created_at: x.created_at, last_used_at: x.last_used_at || null };
+  try {
+    if (method === 'GET') return { configured: true, connect_url: base + '/mcp', member: pub(await current()) };
+    if (method !== 'POST') return { error: 'method not allowed' };
+    if (revoke) {
+      const cur = await current();
+      if (!cur) return { configured: true, member: null };
+      const r = await call(`/admin/members/${cur.id}/revoke`, { method: 'POST' });
+      return r.ok ? { configured: true, member: null, revoked: cur.id } : { error: `toolkit ${r.status}` };
+    }
+    const r = await call('/admin/members', { method: 'POST', body: JSON.stringify({ label: person.name || `Person ${id}`, directory_id: dir }) });
+    if (r.status === 409) return { error: 'This person already has a code. Revoke it first to issue a new one.' };
+    if (!r.ok) return { error: `toolkit ${r.status}` };
+    return { configured: true, connect_url: r.d.connect_url, code: r.d.code, member: { id: r.d.id, created_at: new Date().toISOString(), last_used_at: null } };
+  } catch (e) {
+    return { error: String(e.message || e) };
+  }
 }
