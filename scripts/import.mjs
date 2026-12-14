@@ -140,7 +140,7 @@ const pick = (rs, f) => rs.map((r) => clean(r[f])).find(Boolean) || '';
 // Everything people edit in the app survives re-imports by identity (email/phone/name), since ids are
 // reassigned: notes, tags, custom column values, LinkedIn candidate, roles, and (for edited rows) the core fields.
 // People added by hand (manual=1, ids >= 1000000) are never touched.
-const KEEP = "p.notes, p.tags, p.extra, p.li_candidate, p.edited, p.name, p.email, p.phone, p.org, p.linkedin, p.location, (SELECT group_concat(category,'|') FROM person_categories c WHERE c.person_id=p.id) cats";
+const KEEP = "p.deleted_at, p.notes, p.tags, p.extra, p.li_candidate, p.edited, p.name, p.email, p.phone, p.org, p.linkedin, p.location, (SELECT group_concat(category,'|') FROM person_categories c WHERE c.person_id=p.id) cats";
 const out = ['DROP TABLE IF EXISTS keep_notes;',
   `CREATE TABLE keep_notes AS SELECT i.kind, i.value, ${KEEP} FROM person_identifiers i JOIN people p ON p.id = i.person_id WHERE p.manual = 0;`,
   'DELETE FROM appearances WHERE person_id < 1000000;', 'DELETE FROM person_categories WHERE person_id < 1000000;', 'DELETE FROM events;',
@@ -167,6 +167,13 @@ const sets = ['notes', 'tags', 'extra', 'li_candidate'].map((f) => `${f} = COALE
 out.push(`UPDATE people SET ${sets.join(', ')}, edited = COALESCE(${kn('edited')}, 0);`,
   // roles: assignments made in the app (or renamed roles) come back
   `INSERT OR IGNORE INTO person_categories SELECT p.id, j.value FROM people p, keep_notes k JOIN person_identifiers i ON i.kind = k.kind AND i.value = k.value AND i.person_id = p.id, json_each('["' || replace(replace(COALESCE(k.cats,''),'"',''),'|','","') || '"]') j WHERE j.value <> '' AND p.manual = 0;`,
+  // soft-deleted people stay in Trash; people deleted permanently are dropped again
+  `UPDATE people SET deleted_at = (SELECT MAX(k.deleted_at) FROM keep_notes k JOIN person_identifiers i ON i.kind = k.kind AND i.value = k.value WHERE i.person_id = people.id) WHERE manual = 0;`,
+  'CREATE TABLE IF NOT EXISTS deleted_identities (kind TEXT NOT NULL, value TEXT NOT NULL, at TEXT, PRIMARY KEY (kind, value));',
+  'DROP TABLE IF EXISTS purge_ids;',
+  "CREATE TABLE purge_ids AS SELECT DISTINCT i.person_id id FROM person_identifiers i JOIN deleted_identities d ON d.kind = i.kind AND d.value = i.value WHERE i.person_id < 1000000;",
+  ...['appearances', 'person_categories', 'person_identifiers'].map((t) => `DELETE FROM ${t} WHERE person_id IN (SELECT id FROM purge_ids);`),
+  'DELETE FROM people WHERE id IN (SELECT id FROM purge_ids);', 'DROP TABLE purge_ids;',
   'DROP TABLE keep_notes;');
 fs.writeFileSync(path.join(dir, 'seed.sql'), out.join('\n') + '\n');
 console.log(`records ${recs.length} -> people ${pid}`);
