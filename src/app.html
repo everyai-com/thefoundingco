@@ -92,7 +92,11 @@ var COLS=BASE,META={tags:[],roles:[],fields:[]},PEOPLE=[],ALLEV=[],ALLSRC=[];
 var st=JSON.parse(localStorage.tfcState||'{}');
 st.widths=st.widths||{};st.views=st.views||[];if(!st.v4){st.hidden=['location','events'];st.widths={};st.v4=1}if(!st.v5){st.hidden=st.hidden.filter(function(k){return k!=='sources'});st.v5=1;localStorage.tfcState=JSON.stringify(st)}
 var SEL={},LASTSEL=-1,TRASH=[];
-var SRCNAME={'BITSians in Startups':'BITSians'};
+// appearances.source (short import label) -> the original document title it came from
+var SRCNAME={'TFC Invites':'[main] TFC Invites with Contact Numbers','Attended':'[main] TFC Invites with Contact Numbers · Attended List',
+ 'Residency Cohort 2':'TheResidency_HYD_Cohort#2','Angels Meet-up':'Angels Meet-up @ TFC','BITSians in Startups':'BITSians in Startups (HYD)',
+ 'Waitlist Jul 12':'waitlist-july12-signups','Social Media Circle':'TFC Social Media Circle (Cohort 2)','MSR Contacts':'MSR Contacts for TFC Founders',
+ 'Angel Meet-up Invites':'Angel Meet-up Invites'};
 var V={id:'all',q:'',sort:{k:'name',d:1},filters:[]},ROWS=[],CUR=-1;
 function save(){localStorage.tfcState=JSON.stringify(st)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -146,12 +150,13 @@ function match(p,filters,q){
   if(q){var ws=q.toLowerCase().split(/\s+/);for(var j=0;j<ws.length;j++)if(p.s.indexOf(ws[j])<0)return false}
   return true;
 }
+function srcFix(v){(v.filters||[]).forEach(function(f){if(f.k==='sources')f.v=f.v.map(function(x){return SRCNAME[x]||x})})}
 function legacy(f){var out=[];if(!f)return out;(f.cat||[]).forEach(function(c){out.push({k:'c',op:'is',v:[c]})});if(f.ev&&f.ev.length)out.push({k:'events',op:'any',v:f.ev});if(f.src&&f.src.length)out.push({k:'sources',op:'any',v:f.src});return out}
 
 /* ---------- sidebar ---------- */
 function builtins(){return [{id:'all',name:'Everyone',filters:[]}].concat(META.roles.map(function(r){return {id:'cat:'+r.name,name:r.name,role:r,filters:[{k:'c',op:'is',v:[r.name]}]}}))
   .concat(ALLSRC.map(function(s){return {id:'src:'+s,name:s,sheet:1,filters:[{k:'sources',op:'is',v:[s]}]}}))}
-function allViews(){return builtins().concat(st.views.map(function(v){if(!v.filters)v.filters=legacy(v.f);return v}))}
+function allViews(){return builtins().concat(st.views.map(function(v){if(!v.filters)v.filters=legacy(v.f);srcFix(v);return v}))}
 function views(){
   var all=allViews(),h='',sec='';
   all.forEach(function(v){
@@ -564,7 +569,7 @@ function peek(id,find){
             (c.k==='linkedin'?(!p.cand||p.cand.error||!p.cand.url&&!p.cand.loading?'<button class="btn act" data-find style="padding-left:0">🔎 Find LinkedIn</button>':'')+candHTML(p):'')+'</div>'}).join('')+'</div>'+
         '<h3>Notes</h3><textarea id="notes" placeholder="Add notes…">'+esc(p.notes)+'</textarea><div class="saved" id="saved"></div>'+
         (d.appearances.length?'<h3>Sources &amp; events</h3>':'')+d.appearances.map(function(a){
-          return '<div class="card"><b>'+esc(a.source)+'</b> <span class="st">· '+esc(a.status||'')+'</span>'+
+          return '<div class="card"><b>'+esc(SRCNAME[a.source]||a.source)+'</b> <span class="st">· '+esc(a.status||'')+'</span>'+
             Object.keys(a.detail).map(function(k){var v=a.detail[k];return '<div class="kv"><span>'+esc(k)+':</span> '+(/^https?:/.test(v)?'<a target="_blank" style="color:var(--blue)" href="'+esc(v)+'">'+esc(v)+'</a>':esc(v))+'</div>'}).join('')+'</div>'}).join('')+
         (d.sameOrg.length?'<h3>Same organisation</h3>'+d.sameOrg.map(function(o){return '<div class="card" style="cursor:pointer" data-peek="'+o.id+'">'+esc(o.name)+'</div>'}).join(''):'');
       var t,n=document.getElementById('notes');n.oninput=function(){clearTimeout(t);document.getElementById('saved').textContent='Saving…';t=setTimeout(function(){

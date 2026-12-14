@@ -39,7 +39,7 @@ in the app (`manual=1`, ids ≥ 1000000) are never touched. Renamed roles follow
   permanently. Re-imports keep Trash as it is, and people deleted permanently stay gone (their email/phone/name go
   into `deleted_identities`, which `seed.sql` checks).
 - Custom columns: header → Delete column (confirm, then Undo). Built-in columns can only be hidden.
-- Source column: which sheet(s) a person came from, or "Added manually"; filter and sort it like any column.
+- Source column: the original document (sheet title) a person came from, or "Added manually"; filter and sort it like any column.
 - Migration 0004 copies the people table to `people_backup_0004` before changing it.
 
 ## Deploy
