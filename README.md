@@ -32,6 +32,16 @@ in the app (`manual=1`, ids ≥ 1000000) are never touched. Renamed roles follow
 - Find LinkedIn (person page, or hover an empty LinkedIn cell): one TinyFish run on name + org + city; shows the
   candidate with a confidence and saves only when you press Confirm. Key: Secrets Store `tfc_tinyfish_api_key`.
 
+## Deleting
+- Rows: hover a row for its ⋮⋮ handle and checkbox, or right-click it → Delete. Tick several (shift-click for a range,
+  header box for all) and press Delete or ⌫. The person page has Delete too. Every delete shows a 10s Undo.
+- Deleted people are soft-deleted (`deleted_at`) and listed under 🗑 Trash, where you restore them or delete them
+  permanently. Re-imports keep Trash as it is, and people deleted permanently stay gone (their email/phone/name go
+  into `deleted_identities`, which `seed.sql` checks).
+- Custom columns: header → Delete column (confirm, then Undo). Built-in columns can only be hidden.
+- Source column: which sheet(s) a person came from, or "Added manually"; filter and sort it like any column.
+- Migration 0004 copies the people table to `people_backup_0004` before changing it.
+
 ## Deploy
 ```sh
 npx wrangler secret put APP_PASSWORD

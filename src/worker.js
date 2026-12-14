@@ -47,18 +47,38 @@ export default {
       for (const c of (Array.isArray(b.cats) ? b.cats : [])) await db.prepare('INSERT OR IGNORE INTO person_categories VALUES (?,?)').bind(id, String(c)).run();
       return json({ id });
     }
+    // bulk delete (soft) / restore / delete permanently: { ids: [..] }
+    let m = p.match(/^\/api\/people\/(delete|restore|purge)$/);
+    if (m && req.method === 'POST') {
+      const ids = ((await body()).ids || []).map(Number).filter(Number.isInteger).slice(0, 2000);
+      if (!ids.length) return json({ ok: true, n: 0 });
+      const st = [];
+      for (const id of ids) {
+        if (m[1] === 'delete') st.push(db.prepare("UPDATE people SET deleted_at=datetime('now') WHERE id=? AND deleted_at IS NULL").bind(id));
+        if (m[1] === 'restore') st.push(db.prepare('UPDATE people SET deleted_at=NULL WHERE id=?').bind(id));
+        if (m[1] === 'purge') {
+          // only people already in Trash; remember their email/phone/name so re-imports skip them
+          st.push(db.prepare("INSERT OR IGNORE INTO deleted_identities (kind,value,at) SELECT kind,value,datetime('now') FROM person_identifiers WHERE person_id=? AND person_id IN (SELECT id FROM people WHERE deleted_at IS NOT NULL)").bind(id));
+          for (const t of ['person_categories', 'appearances', 'person_identifiers']) st.push(db.prepare(`DELETE FROM ${t} WHERE person_id=? AND person_id IN (SELECT id FROM people WHERE deleted_at IS NOT NULL)`).bind(id));
+          st.push(db.prepare('DELETE FROM people WHERE id=? AND deleted_at IS NOT NULL').bind(id));
+        }
+      }
+      await db.batch(st);
+      return json({ ok: true, n: ids.length });
+    }
     if (p === '/api/people') {
-      const { results } = await db.prepare(`SELECT p.id,p.name,p.email,p.phone,p.org,p.location,p.linkedin,p.notes,p.tags,p.extra,p.manual,p.li_candidate,
+      const trash = url.searchParams.get('trash') === '1';
+      const { results } = await db.prepare(`SELECT p.id,p.name,p.email,p.phone,p.org,p.location,p.linkedin,p.notes,p.tags,p.extra,p.manual,p.li_candidate,p.deleted_at,
         (SELECT group_concat(DISTINCT e.name) FROM appearances a JOIN events e ON e.id=a.event_id WHERE a.person_id=p.id) events,
         (SELECT group_concat(category,'|') FROM person_categories c WHERE c.person_id=p.id) cats,
         (SELECT group_concat(DISTINCT source) FROM appearances a WHERE a.person_id=p.id) sources,
         (SELECT group_concat(status || ' ' || detail,' ') FROM appearances a WHERE a.person_id=p.id) fulltext
-        FROM people p ORDER BY p.name COLLATE NOCASE`).all();
+        FROM people p WHERE p.deleted_at IS ${trash ? 'NOT NULL' : 'NULL'} ORDER BY ${trash ? 'p.deleted_at DESC,' : ''} p.name COLLATE NOCASE`).all();
       return json(results);
     }
     if (p === '/api/meta') {
       // any tag typed before tags had colours gets a row
-      const all = (await db.prepare("SELECT tags FROM people WHERE tags<>''").all()).results.flatMap((r) => splitTags(r.tags));
+      const all = (await db.prepare("SELECT tags FROM people WHERE tags<>'' AND deleted_at IS NULL").all()).results.flatMap((r) => splitTags(r.tags));
       const known = new Set((await db.prepare('SELECT name FROM tags').all()).results.map((r) => r.name.toLowerCase()));
       const missing = [...new Set(all)].filter((t) => !known.has(t.toLowerCase()));
       if (missing.length) await db.batch(missing.map((t) => db.prepare("INSERT OR IGNORE INTO tags (name,color) VALUES (?, 'gray')").bind(t)));
@@ -67,7 +87,7 @@ export default {
       return json({
         tags: (await db.prepare('SELECT name,color FROM tags ORDER BY name COLLATE NOCASE').all()).results,
         roles: roles.concat(used.map((name) => ({ name, color: 'gray' }))),
-        fields: (await db.prepare('SELECT * FROM fields ORDER BY pos,rowid').all()).results.map((f) => ({ ...f, options: JSON.parse(f.options || '[]') })),
+        fields: (await db.prepare('SELECT * FROM fields WHERE deleted_at IS NULL ORDER BY pos,rowid').all()).results.map((f) => ({ ...f, options: JSON.parse(f.options || '[]') })),
       });
     }
     // tags: create / recolour / rename (rewrites every person) / delete
@@ -90,7 +110,7 @@ export default {
       } else await db.prepare('INSERT INTO tags (name,color) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET color=excluded.color').bind(name, color(b.color)).run();
       return json({ ok: true });
     }
-    let m = p.match(/^\/api\/tags\/(.+)$/);
+    m = p.match(/^\/api\/tags\/(.+)$/);
     if (m && req.method === 'DELETE') {
       const name = decodeURIComponent(m[1]);
       const rows = (await db.prepare('SELECT id,tags FROM people WHERE tags LIKE ?').bind('%' + name + '%').all()).results;
@@ -135,6 +155,12 @@ export default {
         .bind(id, String(b.name || 'Column').slice(0, 60), TYPES.includes(b.type) ? b.type : 'text', JSON.stringify(Array.isArray(b.options) ? b.options : []), pos + 1).run();
       return json({ id });
     }
+    // columns: soft delete with undo (values stay in extra until restored or purged)
+    m = p.match(/^\/api\/fields\/([\w-]+)\/(delete|restore)$/);
+    if (m && req.method === 'POST') {
+      await db.prepare(`UPDATE fields SET deleted_at=${m[2] === 'delete' ? "datetime('now')" : 'NULL'} WHERE id=?`).bind(m[1]).run();
+      return json({ ok: true });
+    }
     m = p.match(/^\/api\/fields\/([\w-]+)$/);
     if (m && req.method === 'DELETE') {
       await db.batch([db.prepare('DELETE FROM fields WHERE id=?').bind(m[1]), db.prepare("UPDATE people SET extra=json_remove(extra,'$.' || ?) WHERE json_extract(extra,'$.' || ?) IS NOT NULL").bind(m[1], m[1])]);
@@ -145,7 +171,7 @@ export default {
     m = p.match(/^\/api\/people\/(\d+)$/);
     if (m) {
       const id = +m[1];
-      if (req.method === 'DELETE') { await db.batch(['people WHERE id', 'person_categories WHERE person_id', 'appearances WHERE person_id', 'person_identifiers WHERE person_id'].map((t) => db.prepare(`DELETE FROM ${t}=?`).bind(id))); return json({ ok: true }); }
+      if (req.method === 'DELETE') { await db.prepare("UPDATE people SET deleted_at=datetime('now') WHERE id=? AND deleted_at IS NULL").bind(id).run(); return json({ ok: true }); }
       if (req.method === 'POST') {
         const b = await body();
         const st = [];
@@ -174,11 +200,11 @@ export default {
       if (!person) return json({ error: 'not found' }, 404);
       const cats = (await db.prepare('SELECT category FROM person_categories WHERE person_id=?').bind(id).all()).results.map((r) => r.category);
       const apps = (await db.prepare('SELECT a.source,a.status,a.detail,e.name event FROM appearances a LEFT JOIN events e ON e.id=a.event_id WHERE a.person_id=?').bind(id).all()).results;
-      const sameOrg = person.org ? (await db.prepare('SELECT id,name FROM people WHERE org=? COLLATE NOCASE AND id<>? LIMIT 30').bind(person.org, id).all()).results : [];
+      const sameOrg = person.org ? (await db.prepare('SELECT id,name FROM people WHERE org=? COLLATE NOCASE AND id<>? AND deleted_at IS NULL LIMIT 30').bind(person.org, id).all()).results : [];
       return json({ ...person, cats, appearances: apps.map((a) => ({ ...a, detail: JSON.parse(a.detail || '{}') })), sameOrg });
     }
     if (p === '/api/graph') {
-      const people = (await db.prepare(`SELECT p.id,p.name,p.org,(SELECT group_concat(category,'|') FROM person_categories c WHERE c.person_id=p.id) cats FROM people p`).all()).results;
+      const people = (await db.prepare(`SELECT p.id,p.name,p.org,(SELECT group_concat(category,'|') FROM person_categories c WHERE c.person_id=p.id) cats FROM people p WHERE p.deleted_at IS NULL`).all()).results;
       const links = (await db.prepare('SELECT DISTINCT person_id,event_id FROM appearances WHERE event_id IS NOT NULL').all()).results;
       const events = (await db.prepare('SELECT id,name FROM events').all()).results;
       return json({ people, links, events });
