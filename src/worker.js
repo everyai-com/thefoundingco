@@ -214,33 +214,38 @@ export default {
   },
 };
 
-// "Find LinkedIn": one TinyFish web-agent run, on demand. Returns a candidate for the person to confirm; nothing is saved
-// to linkedin until they press Confirm (the candidate itself is kept so it isn't lost on reload).
+// "Find LinkedIn": one Exa search (category "linkedin profile"), on demand. Returns a candidate to confirm; nothing is
+// saved to linkedin until Confirm (the candidate is kept so it isn't lost on reload). Users never see raw API errors.
 async function findLinkedIn(env, db, id) {
-  const p = await db.prepare('SELECT name,org,location,email FROM people WHERE id=?').bind(id).first();
-  if (!p) return { error: 'not found' };
+  const p = await db.prepare('SELECT name,org,location FROM people WHERE id=?').bind(id).first();
+  if (!p) return { error: 'Person not found.' };
   let key = '';
-  try { key = env.TINYFISH_API_KEY ? (typeof env.TINYFISH_API_KEY === 'string' ? env.TINYFISH_API_KEY : await env.TINYFISH_API_KEY.get()) : ''; } catch { key = ''; }
-  if (!key) return { error: 'TinyFish key not configured' };
+  try { key = env.EXA_API_KEY ? (typeof env.EXA_API_KEY === 'string' ? env.EXA_API_KEY : await env.EXA_API_KEY.get()) : ''; } catch { key = ''; }
+  if (!key) return { error: 'Exa key not configured.' };
   const city = p.location || 'Hyderabad';
-  const who = [p.name, p.org, city].filter(Boolean).join(' ');
-  const goal = `Find the LinkedIn profile of this person: name "${p.name}"${p.org ? `, works at "${p.org}"` : ''}, based in or around ${city}, India. ` +
-    `Search the results page for linkedin.com/in/ links. Pick the single best match by name, company and city. Do not log in. ` +
-    `Return JSON only: {"url": "https://www.linkedin.com/in/...", "headline": "their headline as shown", "location": "as shown", "confidence": 0-100, "reason": "one short sentence"}. ` +
-    `If nothing plausible, return {"url": "", "confidence": 0, "reason": "why"}.`;
-  const r = await fetch('https://agent.tinyfish.ai/v1/automation/run', {
-    method: 'POST', headers: { 'X-API-Key': key, 'content-type': 'application/json' },
-    body: JSON.stringify({ url: 'https://duckduckgo.com/html/?q=' + encodeURIComponent(who + ' site:linkedin.com/in'), goal }),
-  });
-  const txt = await r.text();
-  if (!r.ok) return { error: `TinyFish ${r.status}: ${txt.slice(0, 200)}` };
-  let d; try { d = JSON.parse(txt); } catch { return { error: 'TinyFish returned no JSON' }; }
-  let res = d.resultJson ?? d.result ?? d;
-  if (typeof res === 'string') { try { res = JSON.parse(res.match(/\{[\s\S]*\}/)?.[0] || '{}'); } catch { res = {}; } }
-  if (res && res.result && typeof res.result === 'object') res = res.result;
-  const url = String(res.url || '').match(/^https?:\/\/([a-z]+\.)?linkedin\.com\/in\/[^\s"'?#]+/i)?.[0] || '';
-  const cand = { url, headline: String(res.headline || '').slice(0, 300), location: String(res.location || '').slice(0, 120),
-    confidence: url ? Math.max(0, Math.min(100, +res.confidence || 0)) : 0, reason: String(res.reason || '').slice(0, 300), at: new Date().toISOString() };
+  const query = [p.name, p.org, city].filter(Boolean).join(' ');
+  let d;
+  try {
+    const r = await fetch('https://api.exa.ai/search', { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ query, category: 'linkedin profile', type: 'auto', numResults: 5 }) });
+    if (r.status === 401 || r.status === 403) return { error: 'Exa key is invalid or expired.' };
+    if (r.status === 429) return { error: 'Exa rate limit reached. Try again in a minute.' };
+    if (!r.ok) return { error: 'LinkedIn search is unavailable right now. Try again later.' };
+    d = await r.json();
+  } catch { return { error: 'LinkedIn search is unavailable right now. Try again later.' }; }
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+  const nameW = norm(p.name), orgW = norm(p.org), cityW = norm(city);
+  const scored = (d.results || []).map((x) => {
+    const url = String(x.url || '').match(/^https?:\/\/([a-z]+\.)?linkedin\.com\/in\/[^\s"'?#]+/i)?.[0] || '';
+    const hay = norm([x.title, x.text, x.author, url.replace(/-/g, ' ')].join(' ')).join(' ');
+    const nm = nameW.length ? nameW.filter((w) => hay.includes(w)).length / nameW.length : 0;
+    const c = nm * 60 + (orgW.some((w) => hay.includes(w)) ? 25 : 0) + (cityW.some((w) => hay.includes(w)) ? 15 : 0);
+    return { url, headline: String(x.title || '').slice(0, 300), conf: url ? Math.round(c) : 0 };
+  }).filter((x) => x.url).sort((a, b) => b.conf - a.conf);
+  const best = scored[0];
+  const cand = best && best.conf >= 30
+    ? { url: best.url, headline: best.headline, location: '', confidence: best.conf, reason: 'Top Exa result for ' + query, at: new Date().toISOString() }
+    : { url: '', confidence: 0, reason: 'No profile matched ' + query + '.', at: new Date().toISOString() };
   await db.prepare('UPDATE people SET li_candidate=? WHERE id=?').bind(JSON.stringify(cand), id).run();
   return cand;
 }

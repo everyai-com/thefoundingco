@@ -29,8 +29,9 @@ in the app (`manual=1`, ids ≥ 1000000) are never touched. Renamed roles follow
 - Filters: per column (header → Filter) or ⚲ Filter for the builder. Operators: is / is not / any of / none of
   (plus contains / empty for text); all filters combine with AND.
 - Organisation is the person's own company only; titles and labels live in tags (migration 0003 moved them).
-- Find LinkedIn (person page, or hover an empty LinkedIn cell): one TinyFish run on name + org + city; shows the
-  candidate with a confidence and saves only when you press Confirm. Key: Secrets Store `tfc_tinyfish_api_key`.
+- Find LinkedIn (person page, or hover an empty LinkedIn cell): one Exa search (category "linkedin profile") on name + org +
+  city; shows the candidate with a confidence and saves only when you press Confirm. Key: Secrets Store `tfc_exa_api_key`.
+- Drag column headers to reorder; the order is saved per view and the person page follows it.
 
 ## Deleting
 - Rows: hover a row for its ⋮⋮ handle and checkbox, or right-click it → Delete. Tick several (shift-click for a range,

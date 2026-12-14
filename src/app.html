@@ -183,7 +183,7 @@ function addRoleNav(){return '<div class="nav navadd" id="addrole">+ Add role</d
 function openView(id){
   var v=allViews().filter(function(x){return x.id===id})[0]||allViews()[0];
   V={id:v.id,name:v.name,role:v.role&&v.role.name,custom:!v.role&&!v.sheet&&v.id!=='all',q:v.q||'',sort:v.sort||{k:'name',d:1},filters:JSON.parse(JSON.stringify(v.filters||[]))};
-  if(v.hidden)st.hidden=v.hidden.slice();
+  if(v.hidden)st.hidden=v.hidden.slice();if(v.order)st.order=v.order.slice();
   shell();
 }
 function shell(){
@@ -210,7 +210,10 @@ function pills(){
     if(e.target.closest('[data-clear]')){V.filters=[];return table()}
     var pl=e.target.closest('[data-i]');if(pl)filterEditor(pl,+pl.dataset.i)};
 }
-function visible(){return COLS.filter(function(c){return st.hidden.indexOf(c.k)<0})}
+function ordered(){var o=st.order||[];return COLS.map(function(c,i){var j=o.indexOf(c.k);return {c:c,w:j<0?1000+i:j}}).sort(function(a,b){return a.w-b.w}).map(function(x){return x.c})}
+function visible(){return ordered().filter(function(c){return st.hidden.indexOf(c.k)<0})}
+function moveCol(from,to,after){var ks=ordered().map(function(c){return c.k});ks.splice(ks.indexOf(from),1);var j=ks.indexOf(to);ks.splice(after?j+1:j,0,from);st.order=ks;
+  var v=st.views.filter(function(x){return x.id===V.id})[0];if(v)v.order=ks.slice();save();table()}
 function cellHTML(p,c,peek){
   var v=vals(p,c);
     if(c.k==='sources')return v.map(function(x){return '<span class="chip c-sheet">'+esc(x)+'</span>'}).join('');
@@ -231,7 +234,7 @@ function render_table(){
   var s=V.sort,sc=col(s.k)||COLS[0];ROWS.sort(function(a,b){var x=txt(a,sc).toLowerCase(),y=txt(b,sc).toLowerCase();if(sc.t==='number'){x=parseFloat(x);y=parseFloat(y);if(isNaN(x))x='';if(isNaN(y))y=''}if(x===''&&y!=='')return 1;if(x!==''&&y==='')return -1;return x<y?-s.d:x>y?s.d:0});
   var cols=visible();
   var h='<table><colgroup><col style="width:44px">'+cols.map(function(c){return '<col style="width:'+(st.widths[c.k]||c.w)+'px">'}).join('')+'<col style="width:44px"></colgroup><thead><tr><th class="hd"><span class="hdl'+(nsel()?' any':'')+'"><input type="checkbox" id="selall" title="Select all"'+(ROWS.length&&nsel()===ROWS.length?' checked':'')+'></span></th>'+
-    cols.map(function(c){var fl=V.filters.some(function(f){return f.k===c.k});return '<th data-k="'+esc(c.k)+'"><div class="in">'+(fl?'<span style="color:var(--blue)">⚲</span>':'')+esc(c.l)+(V.sort.k===c.k?(V.sort.d>0?' ↑':' ↓'):'')+'</div><div class="rz" data-k="'+esc(c.k)+'"></div></th>'}).join('')+
+    cols.map(function(c){var fl=V.filters.some(function(f){return f.k===c.k});return '<th draggable="true" data-k="'+esc(c.k)+'"><div class="in">'+(fl?'<span style="color:var(--blue)">⚲</span>':'')+esc(c.l)+(V.sort.k===c.k?(V.sort.d>0?' ↑':' ↓'):'')+'</div><div class="rz" data-k="'+esc(c.k)+'"></div></th>'}).join('')+
     '<th class="add" title="Add a column"><div class="in" id="addcol">+</div></th></tr></thead><tbody>';
   h+=ROWS.map(function(p,i){return '<tr class="r'+(i===CUR?' cur':'')+(SEL[p.id]?' picked':'')+'" data-i="'+i+'"><td class="hd"><span class="hdl"><span class="grip" data-grip title="Click for options, or right-click the row">⋮⋮</span><input type="checkbox" data-pick'+(SEL[p.id]?' checked':'')+'></span></td>'+cols.map(function(c){
     var cls='c-'+c.k.replace(':','_')+(c.ro?'':' ed')+(c.t==='checkbox'?' chk':'');
@@ -256,6 +259,12 @@ function render_table(){
     if(c.ro)return peek(p.id);
     editCell(td,p,c);
   };
+  var DRAG=null;tw.querySelectorAll('th[draggable]').forEach(function(th){
+    th.ondragstart=function(e){DRAG=th.dataset.k;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',DRAG)};
+    th.ondragover=function(e){if(!DRAG||DRAG===th.dataset.k)return;e.preventDefault();var b=th.getBoundingClientRect(),aft=e.clientX>b.left+b.width/2;th.style.boxShadow=aft?'inset -2px 0 0 var(--blue)':'inset 2px 0 0 var(--blue)'};
+    th.ondragleave=function(){th.style.boxShadow=''};
+    th.ondrop=function(e){e.preventDefault();th.style.boxShadow='';if(!DRAG||DRAG===th.dataset.k)return;var b=th.getBoundingClientRect();moveCol(DRAG,th.dataset.k,e.clientX>b.left+b.width/2);DRAG=null};
+    th.ondragend=function(){DRAG=null}});
   tw.oncontextmenu=function(e){var tr=e.target.closest('tr.r');if(!tr||e.target.closest('input'))return;e.preventDefault();rowMenu({getBoundingClientRect:function(){return {left:e.clientX,bottom:e.clientY,right:e.clientX,top:e.clientY}}},+tr.dataset.i)};
   tw.ondblclick=function(e){var td=e.target.closest('td.c-name');if(td){closePeek();editCell(td,ROWS[+td.parentNode.dataset.i],col('name'),true)}};
   tw.querySelectorAll('.rz').forEach(function(rz){rz.onmousedown=function(e){e.preventDefault();e.stopPropagation();var k=rz.dataset.k,x0=e.clientX,c=col(k),w0=st.widths[k]||c.w;
@@ -455,9 +464,9 @@ function colHeaderMenu(th,c){
   var h=(f?'<input value="'+esc(c.l)+'" id="cname"><div class="h">Type</div><select id="ctype">'+Object.keys(TYPES).map(function(t){return '<option value="'+t+'"'+(t===c.t?' selected':'')+'>'+TYPES[t]+'</option>'}).join('')+'</select><div style="height:6px"></div>':'<div class="h">'+esc(c.l)+'</div>')+
     '<div class="row" data-a="asc">↑ Sort ascending</div><div class="row" data-a="desc">↓ Sort descending</div><div class="row" data-a="filter">⚲ Filter</div><div class="row" data-a="hide">⊘ Hide</div>'+
     (f?'<div class="row danger" data-a="del">🗑 Delete column</div>':'<div class="h" style="text-transform:none;letter-spacing:0">Built-in column · can be hidden, not deleted</div>');
-  var m=menu(th,h,{w:240,onclose:function(){if(f){var n=m.querySelector('#cname').value.trim();if(n&&n!==f.name){f.name=n;post('/api/fields',f);buildCols();table()}}}});
+  var m=menu(th,h,{w:240,onclose:function(){if(f){var n=m.querySelector('#cname').value.trim();if(n&&n!==f.name&&!builtinName(n)){f.name=n;post('/api/fields',f);buildCols();table()}}}});
   var ct=m.querySelector('#ctype');if(ct)ct.onchange=function(){f.type=ct.value;post('/api/fields',f);buildCols();table()};
-  var cn=m.querySelector('#cname');if(cn)cn.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter'){f.name=cn.value.trim()||f.name;post('/api/fields',f);m.remove();buildCols();table()}};
+  var cn=m.querySelector('#cname');if(cn)cn.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter'){if(builtinName(cn.value)){alert('That is a built-in column name.');return}f.name=cn.value.trim()||f.name;post('/api/fields',f);m.remove();buildCols();table()}};
   m.onclick=function(e){var a=e.target.closest('[data-a]');if(!a)return;var k=a.dataset.a;m.remove();
     if(k==='asc'||k==='desc'){V.sort={k:c.k,d:k==='asc'?1:-1};table()}
     if(k==='hide'){st.hidden.push(c.k);save();table()}
@@ -467,11 +476,12 @@ function colHeaderMenu(th,c){
       toast('Deleted column "'+f.name+'"',function(){post('/api/fields/'+f.id+'/restore');META.fields.splice(at,0,f);buildCols();table()})}
   };
 }
+function builtinName(n){n=String(n).trim().toLowerCase();return BASE.some(function(c){return c.l.toLowerCase()===n})||n==='sheets'}
 function addColumn(th){
   var m=menu(th,'<div class="h">New column</div><input id="nn" placeholder="Column name"><div class="h">Type</div><div class="seg">'+Object.keys(TYPES).map(function(t,i){return '<label class="'+(i?'':'on')+'"><input type="radio" name="t" value="'+t+'"'+(i?'':' checked')+'>'+TYPES[t]+'</label>'}).join('')+'</div><button class="btn act" id="nc">Create column ↵</button>',{w:280});
   var n=m.querySelector('#nn');n.focus();
   m.onchange=function(){m.querySelectorAll('.seg label').forEach(function(l){l.classList.toggle('on',l.firstChild.checked)})};
-  function make(){var name=n.value.trim()||'Column',type=m.querySelector('input[name=t]:checked').value;
+  function make(){var name=n.value.trim()||'Column';if(builtinName(name)){alert('"'+name+'" is a built-in column. Pick another name.');return n.focus()}var type=m.querySelector('input[name=t]:checked').value;
     post('/api/fields',{name:name,type:type,options:[]}).then(function(r){META.fields.push({id:r.id,name:name,type:type,options:[]});buildCols();m.remove();table()})}
   n.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')make()};m.querySelector('#nc').onclick=make;
 }
@@ -528,7 +538,7 @@ function filterBuilder(btn){
 }
 function saveView(){
   var n=prompt('Name this view',V.custom?V.name:'');if(!n)return;
-  var v={id:'v'+Date.now(),name:n,q:V.q,sort:V.sort,filters:JSON.parse(JSON.stringify(V.filters)),hidden:st.hidden.slice()};
+  var v={id:'v'+Date.now(),name:n,q:V.q,sort:V.sort,filters:JSON.parse(JSON.stringify(V.filters)),hidden:st.hidden.slice(),order:(st.order||[]).slice()};
   st.views.push(v);save();go('#/v/'+v.id);
 }
 function csv(){
@@ -540,8 +550,8 @@ function csv(){
 /* ---------- person page (side peek) ---------- */
 function candHTML(p){
   var c=p.cand;if(!c)return '';
-  if(c.loading)return '<div class="cand">Searching LinkedIn with TinyFish for '+esc(p.name)+(p.org?' · '+esc(p.org):'')+' · Hyderabad… (about a minute)</div>';
-  if(c.error)return '<div class="cand">Couldn’t search: '+esc(c.error)+' <button class="btn" data-find>Try again</button></div>';
+  if(c.loading)return '<div class="cand">Searching LinkedIn (Exa) for '+esc(p.name)+(p.org?' · '+esc(p.org):'')+' · Hyderabad…</div>';
+  if(c.error)return '<div class="cand">'+esc(c.error)+' <button class="btn" data-find>Try again</button></div>';
   if(!c.url)return '<div class="cand">No confident match found. '+esc(c.reason||'')+' <button class="btn" data-find>Try again</button> <button class="btn" data-dismiss>Dismiss</button></div>';
   var k=c.confidence>=75?'h':c.confidence>=45?'m':'l';
   return '<div class="cand"><div><span class="conf '+k+'">'+c.confidence+'% match</span> <a class="lk" style="color:var(--blue)" target="_blank" href="'+esc(c.url)+'">'+esc(c.url.replace(/^https?:\/\/(www\.)?/,''))+'</a></div>'+
@@ -551,7 +561,7 @@ function candHTML(p){
 }
 function findLinkedIn(p,rerender){
   p.cand={loading:1};rerender();
-  api('/api/people/'+p.id+'/linkedin',{method:'POST'}).then(function(r){p.cand=r.error?{error:r.error}:r;rerender();refresh()}).catch(function(e){p.cand={error:String(e)};rerender()});
+  api('/api/people/'+p.id+'/linkedin',{method:'POST'}).then(function(r){p.cand=r.error?{error:r.error}:r;rerender();refresh()}).catch(function(){p.cand={error:'Search failed. Try again in a moment.'};rerender()});
 }
 function peek(id,find){
   var P=document.getElementById('peek');P.classList.add('open');
@@ -560,7 +570,7 @@ function peek(id,find){
   P.innerHTML='<div class="ptop"><span>Loading…</span></div>';
   api('/api/people/'+id).then(function(d){
     function render(){
-      var p=row,props=['email','phone','org','linkedin','location'].map(col).concat([col('c'),col('tags')]).concat(COLS.filter(function(c){return c.fid}));
+      var p=row,props=ordered().filter(function(c){return c.k!=='name'&&c.k!=='notes'&&c.k!=='events'&&c.k!=='sources'});
       P.innerHTML='<div class="ptop"><span>People of TFC › '+esc(p.name||'Untitled')+'</span><span>'+'<button class="btn danger" data-delp>🗑 Delete</button>'+'<button class="btn" onclick="closePeek()">✕ <span class="kbd">esc</span></button></span></div>'+
         '<h1 class="pv" data-k="name" style="cursor:text">'+(esc(p.name)||'<span style="color:#c7c6c4">Untitled</span>')+'</h1>'+
         '<div style="margin-top:6px">'+p.src.map(function(x){return '<span class="chip c-sheet">'+esc(x)+'</span>'}).join('')+'</div>'+

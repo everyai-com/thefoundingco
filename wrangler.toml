@@ -9,7 +9,10 @@ database_name = "people-of-tfc"
 database_id = "d9fa9ce7-0f89-4642-b66b-c42b1c4afc28"
 migrations_dir = "migrations"
 
-[[secrets_store_secrets]]
-binding = "TINYFISH_API_KEY"
-store_id = "5bea998e3a9045869566048f86f3e9f1"
-secret_name = "tfc_tinyfish_api_key"
+# Find LinkedIn (Exa). Cloudflare refuses a deploy whose Secrets Store secret is missing, so this stays commented until
+# tfc_exa_api_key exists in store 5bea998e3a9045869566048f86f3e9f1; then uncomment and deploy. Until then the app says
+# "Exa key not configured."
+# [[secrets_store_secrets]]
+# binding = "EXA_API_KEY"
+# store_id = "5bea998e3a9045869566048f86f3e9f1"
+# secret_name = "tfc_exa_api_key"
