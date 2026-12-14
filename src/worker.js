@@ -242,7 +242,7 @@ async function findLinkedIn(env, db, id) {
     const nm = nameW.length ? nameW.filter((w) => has(w) || url.toLowerCase().includes(w)).length / nameW.length : 0;
     const orgHit = orgW.filter((w) => w.length > 2).some(has), cityHit = cityW.some(has) || (cityW.includes('bengaluru') && has('bangalore'));
     const c = nm * 60 + (orgHit ? 25 : 0) + (cityHit ? 15 : 0);
-    const head = String(x.summary || x.title || '').replace(/\s+/g, ' ').slice(0, 300);
+    const head = String(x.summary || x.title || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 300);
     return { url, headline: head, conf: url ? Math.round(c) : 0, why: [nm === 1 ? 'name' : nm ? 'part of name' : '', orgHit ? 'organisation' : '', cityHit ? 'city' : ''].filter(Boolean) };
   }).filter((x) => x.url).sort((a, b) => b.conf - a.conf);
   const best = scored[0];
