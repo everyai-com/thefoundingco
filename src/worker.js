@@ -227,7 +227,7 @@ async function findLinkedIn(env, db, id) {
   let d;
   try {
     const r = await fetch('https://api.exa.ai/search', { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' },
-      body: JSON.stringify({ query, category: 'linkedin profile', type: 'auto', numResults: 5 }) });
+      body: JSON.stringify({ query, category: 'linkedin profile', type: 'auto', numResults: 5, contents: { text: { maxCharacters: 3000 }, summary: { query: 'Current company, job title and city of this person' } } }) });
     if (r.status === 401 || r.status === 403) return { error: 'Exa key is invalid or expired.' };
     if (r.status === 429) return { error: 'Exa rate limit reached. Try again in a minute.' };
     if (!r.ok) return { error: 'LinkedIn search is unavailable right now. Try again later.' };
@@ -237,14 +237,17 @@ async function findLinkedIn(env, db, id) {
   const nameW = norm(p.name), orgW = norm(p.org), cityW = norm(city);
   const scored = (d.results || []).map((x) => {
     const url = String(x.url || '').match(/^https?:\/\/([a-z]+\.)?linkedin\.com\/in\/[^\s"'?#]+/i)?.[0] || '';
-    const hay = norm([x.title, x.text, x.author, url.replace(/-/g, ' ')].join(' ')).join(' ');
-    const nm = nameW.length ? nameW.filter((w) => hay.includes(w)).length / nameW.length : 0;
-    const c = nm * 60 + (orgW.some((w) => hay.includes(w)) ? 25 : 0) + (cityW.some((w) => hay.includes(w)) ? 15 : 0);
-    return { url, headline: String(x.title || '').slice(0, 300), conf: url ? Math.round(c) : 0 };
+    const hay = ' ' + norm([x.title, x.summary, x.text, x.author, url.replace(/-/g, ' ')].join(' ')).join(' ') + ' ';
+    const has = (w) => hay.includes(' ' + w + ' ');
+    const nm = nameW.length ? nameW.filter((w) => has(w) || url.toLowerCase().includes(w)).length / nameW.length : 0;
+    const orgHit = orgW.filter((w) => w.length > 2).some(has), cityHit = cityW.some(has) || (cityW.includes('bengaluru') && has('bangalore'));
+    const c = nm * 60 + (orgHit ? 25 : 0) + (cityHit ? 15 : 0);
+    const head = String(x.summary || x.title || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 300);
+    return { url, headline: head, conf: url ? Math.round(c) : 0, why: [nm === 1 ? 'name' : nm ? 'part of name' : '', orgHit ? 'organisation' : '', cityHit ? 'city' : ''].filter(Boolean) };
   }).filter((x) => x.url).sort((a, b) => b.conf - a.conf);
   const best = scored[0];
   const cand = best && best.conf >= 30
-    ? { url: best.url, headline: best.headline, location: '', confidence: best.conf, reason: 'Top Exa result for ' + query, at: new Date().toISOString() }
+    ? { url: best.url, headline: best.headline, location: '', confidence: best.conf, reason: best.why.length ? 'Matches ' + best.why.join(', ') + '.' : 'Top Exa result for ' + query, at: new Date().toISOString() }
     : { url: '', confidence: 0, reason: 'No profile matched ' + query + '.', at: new Date().toISOString() };
   await db.prepare('UPDATE people SET li_candidate=? WHERE id=?').bind(JSON.stringify(cand), id).run();
   return cand;
