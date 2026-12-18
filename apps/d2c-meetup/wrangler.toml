@@ -1,0 +1,13 @@
+name = "tfc-d2c-meetup"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+account_id = "a54b12fe3ef06df16ff0041d79c18fc0"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tfc-d2c-meetup"
+database_id = "8463eb42-8f61-47a4-8824-7aa03bcb027a"
+migrations_dir = "migrations"
+
+# ADMIN_PASSWORD is a Worker secret (copy kept on the Mac in ~/.tfc-keys)
