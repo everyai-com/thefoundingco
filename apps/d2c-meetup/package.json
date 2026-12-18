@@ -1,0 +1,11 @@
+{
+  "name": "tfc-d2c-meetup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "wrangler d1 migrations apply tfc-d2c-meetup --remote",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": { "qrcode": "^1.5.4" },
+  "devDependencies": { "wrangler": "^4" }
+}
