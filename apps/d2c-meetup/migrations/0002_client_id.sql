@@ -1,0 +1,2 @@
+ALTER TABLE responses ADD COLUMN client_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE responses ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';
