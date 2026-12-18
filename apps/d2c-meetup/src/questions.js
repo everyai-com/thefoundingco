@@ -6,8 +6,8 @@ export const QUESTIONS = [
   ] },
   { n: 2, title: 'Fundraising', fields: [
     { id: 'raising', label: 'Are you raising?', type: 'single', options: ['Raising now', 'In the next 6 months', 'Not raising'] },
-    { id: 'raise_amount', label: 'Amount needed (₹)', type: 'text', placeholder: 'e.g. 2 Cr', showIf: ['raising', ['Raising now', 'In the next 6 months']] },
-    { id: 'valuation', label: 'Target valuation (₹)', type: 'text', placeholder: 'e.g. 20 Cr', showIf: ['raising', ['Raising now', 'In the next 6 months']] },
+    { id: 'raise_amount', label: 'Amount you want to raise', type: 'single', options: ['< ₹50L', '₹50L–1 Cr', '₹1–3 Cr', '₹3–10 Cr', '₹10 Cr+'], other: true, showIf: ['raising', ['Raising now', 'In the next 6 months']] },
+    { id: 'valuation', label: 'Target valuation', type: 'single', options: ['< ₹10 Cr', '₹10–25 Cr', '₹25–50 Cr', '₹50–100 Cr', '₹100 Cr+'], other: true, showIf: ['raising', ['Raising now', 'In the next 6 months']] },
   ] },
   { n: 3, title: 'Top problems right now', hint: 'Pick up to 3', fields: [
     { id: 'problems', type: 'multi', max: 3, options: ['CAC / ads', 'Cash flow', 'Logistics / RTO', 'Inventory', 'Hiring', 'Retail distribution', 'Marketplaces', 'Compliance'], other: true },

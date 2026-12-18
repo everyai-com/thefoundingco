@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { QUESTIONS, FIELDS } from './questions.js';
+import { formPage, FONTS } from './form.js';
 
 const TITLE = 'The Founding Co · D2C Founders Meetup';
 const SOURCE = 'D2C Founders Meetup · 19 Dec 2026';
@@ -8,10 +9,10 @@ const html = (body, status = 200) => new Response(body, { status, headers: { 'co
 
 const CSS = `
 :root{--paper:#F6F1E7;--ink:#14140F;--teal:#102F3C;--line:#d9d1c0;--muted:#6b675c}
-*{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Apfel,Arial,sans-serif}
 .wrap{max-width:560px;margin:0 auto;padding:20px 16px 48px}
 header .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:600}
-h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:28px;line-height:1.15;margin:6px 0 6px}
+h1{font-family:Ortica,Georgia,serif;font-weight:300;font-size:28px;line-height:1.15;margin:6px 0 6px}
 .sub{color:var(--muted);font-size:14px;margin:0 0 18px}
 .card{background:#fffdf8;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
 .q{font-weight:600;font-size:16px;margin:0 0 2px}.q .num{color:var(--teal);margin-right:6px}
@@ -31,50 +32,7 @@ textarea{min-height:84px}.other{margin-top:8px;display:none}.other.on{display:bl
 `;
 
 function page(title, body, extra = '') {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="theme-color" content="#102F3C"><style>${CSS}${extra}</style></head><body>${body}</body></html>`;
-}
-
-function fieldHtml(f) {
-  const show = f.showIf ? ` data-showif="${esc(f.showIf[0])}" data-vals="${esc(f.showIf[1].join('|'))}"` : '';
-  let h = `<div class="field${f.showIf ? ' hide' : ''}"${show}>`;
-  if (f.label) h += `<div class="lbl">${esc(f.label)}</div>`;
-  if (f.type === 'single' || f.type === 'multi') {
-    const t = f.type === 'single' ? 'radio' : 'checkbox';
-    const opts = f.other ? [...f.options, 'Other'] : f.options;
-    h += `<div class="chips"${f.max ? ` data-max="${f.max}"` : ''}>` + opts.map((o) => `<label class="chip"><input type="${t}" name="${f.id}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('') + '</div>';
-    if (f.other) h += `<input class="other" type="text" name="${f.id}_other" placeholder="Other…" data-for="${f.id}">`;
-  } else if (f.type === 'textarea') h += `<textarea name="${f.id}" placeholder="${esc(f.placeholder || '')}"></textarea>`;
-  else h += `<input type="text" inputmode="text" name="${f.id}" placeholder="${esc(f.placeholder || '')}">`;
-  return h + '</div>';
-}
-
-function formPage(host) {
-  const qs = QUESTIONS.map((q) => `<section class="card"><p class="q"><span class="num">${q.n}</span>${esc(q.title)}</p>${q.hint ? `<p class="hint">${esc(q.hint)}</p>` : ''}${q.fields.map(fieldHtml).join('')}</section>`).join('');
-  return page(TITLE, `<div class="wrap"><header><div class="eyebrow">The Founding Co · Hyderabad</div><h1>D2C Founders Meetup</h1><p class="sub">19 Dec 2026 · Check in and tell us about your brand. About 2 minutes, mostly taps.</p></header>
-${host ? `<div class="host">Filled in by TFC host: <b>${esc(host)}</b></div>` : ''}
-<form method="post" action="/submit">
-<input type="hidden" name="filled_by" value="${esc(host)}">
-<section class="card contact"><p class="q">Check in</p>
-<label>Full name <span class="req">*</span></label><input type="text" name="name" required autocomplete="name">
-<label>Phone <span class="req">*</span></label><input type="tel" name="phone" required autocomplete="tel" inputmode="tel">
-<label>Email</label><input type="email" name="email" autocomplete="email">
-<label>Company / brand <span class="req">*</span></label><input type="text" name="company" required autocomplete="organization">
-</section>${qs}
-<button class="btn" type="submit">Submit &amp; check in</button></form></div>
-<script>
-const f=document.querySelector('form');
-function sync(){
- document.querySelectorAll('.other').forEach(o=>{const on=[...f.querySelectorAll('input[name="'+o.dataset.for+'"]')].some(i=>i.checked&&i.value==='Other');o.classList.toggle('on',on)});
- document.querySelectorAll('[data-showif]').forEach(d=>{const v=(f.querySelector('input[name="'+d.dataset.showif+'"]:checked')||{}).value;d.classList.toggle('hide',!d.dataset.vals.split('|').includes(v))});
-}
-f.addEventListener('change',e=>{const c=e.target.closest('[data-max]');if(c&&e.target.checked&&c.querySelectorAll('input:checked').length>+c.dataset.max)e.target.checked=false;sync()});
-f.addEventListener('submit',()=>{f.querySelector('button').disabled=true;f.querySelector('button').textContent='Saving…'});
-</script>`);
-}
-
-function thanks(name, host) {
-  return page('Thank you · ' + TITLE, `<div class="wrap"><header><div class="eyebrow">The Founding Co · D2C Founders Meetup</div><h1>Thank you${name ? ', ' + esc(name.split(' ')[0]) : ''}.</h1><p class="sub">You're checked in. We'll share what we learn and the D2C association deals with everyone here.</p></header>
-<a class="btn" style="text-align:center;text-decoration:none" href="/${host ? '?host=' + encodeURIComponent(host) : ''}">${host ? 'Check in the next founder' : 'Back'}</a></div>`);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="theme-color" content="#102F3C"><style>${FONTS}${CSS}${extra}</style></head><body>${body}</body></html>`;
 }
 
 async function submit(req, env) {
@@ -92,13 +50,23 @@ async function submit(req, env) {
   if (!name) return html(page(TITLE, '<div class="wrap"><h1>Please add your name.</h1><a href="javascript:history.back()">Back</a></div>'), 400);
   await env.DB.prepare('INSERT INTO responses (created_at, filled_by, name, phone, email, company, data) VALUES (?,?,?,?,?,?,?)')
     .bind(new Date().toISOString(), g('filled_by'), name, g('phone', 40), g('email').toLowerCase(), g('company'), JSON.stringify(data)).run();
-  return html(thanks(name, g('filled_by')));
+  if ((req.headers.get('accept') || '').includes('json')) return Response.json({ ok: true });
+  return Response.redirect(new URL(req.url).origin + '/', 303);
 }
 
 async function qrPage(origin) {
-  const svg = await QRCode.toString(origin + '/', { type: 'svg', margin: 1, color: { dark: '#14140F', light: '#F6F1E7' }, errorCorrectionLevel: 'M' });
-  return page('QR · ' + TITLE, `<div class="qrp"><div class="eyebrow">The Founding Co · Hyderabad</div><h1>D2C Founders Meetup</h1><p class="sub">Scan to check in · 19 Dec 2026</p><div class="qr">${svg}</div><p class="url">${esc(origin.replace(/^https?:\/\//, ''))}</p></div>`,
-    `.qrp{text-align:center;padding:40px 20px}.qrp .eyebrow{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:600}.qrp h1{font-size:44px}.qrp .sub{font-size:20px}.qr{width:min(80vw,520px);margin:24px auto;padding:16px;border:3px solid var(--teal);border-radius:20px}.qr svg{display:block;width:100%;height:auto}.url{font-size:18px;color:var(--teal);font-weight:600}@media print{.qrp{padding-top:60px}}`);
+  const svg = await QRCode.toString(origin + '/', { type: 'svg', margin: 0, color: { dark: '#14140F', light: '#00000000' }, errorCorrectionLevel: 'M' });
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan to check in · The Founding Co</title><style>${FONTS}
+@page{size:A4;margin:0}html,body{height:100%}
+.sheet{width:210mm;min-height:297mm;margin:0 auto;padding:18mm 18mm 14mm;display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--paper);position:relative;overflow:hidden}
+.logo{height:9mm;margin-bottom:12mm}.eyebrow{font-size:4mm;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:500}
+h1{font-family:Ortica,Georgia,serif;font-weight:300;font-size:21mm;line-height:1;margin:4mm 0 3mm;color:var(--teal)}.sub{font-size:6mm;margin:0 0 9mm}
+.qr{width:112mm;padding:7mm;border:0.8mm solid var(--teal);border-radius:7mm;background:#FBF8F1}.qr svg{display:block;width:100%;height:auto}
+.url{margin-top:6mm;font-size:5mm;color:var(--teal);font-weight:500}.ch{width:58mm;margin-top:auto;opacity:.95}
+@media screen{body{background:#e9e3d6}.sheet{box-shadow:0 2px 30px rgba(0,0,0,.08);margin:16px auto}}
+@media screen and (max-width:800px){.sheet{width:100%;min-height:auto;padding:28px 20px}}
+@media print{body{background:var(--paper)}.sheet{margin:0}}
+</style></head><body><div class="sheet"><img class="logo" src="/logo.svg" alt="The Founding Co"><div class="eyebrow">D2C Founders Meetup · 19 Dec 2026</div><h1>Scan to check in</h1><p class="sub">Point your phone camera here. About 90 seconds.</p><div class="qr">${svg}</div><div class="url">${esc(origin.replace(/^https?:\/\//, ''))}</div><img class="ch" src="/charminar.svg" alt="The Charminar"></div></body></html>`;
 }
 
 // ---------- admin ----------

@@ -11,3 +11,6 @@ database_id = "8463eb42-8f61-47a4-8824-7aa03bcb027a"
 migrations_dir = "migrations"
 
 # ADMIN_PASSWORD is a Worker secret (copy kept on the Mac in ~/.tfc-keys)
+
+[assets]
+directory = "public"
