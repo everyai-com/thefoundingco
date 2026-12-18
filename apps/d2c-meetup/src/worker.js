@@ -48,8 +48,16 @@ async function submit(req, env) {
   const g = (k, n = 200) => String(fd.get(k) || '').trim().slice(0, n);
   const name = g('name');
   if (!name) return html(page(TITLE, '<div class="wrap"><h1>Please add your name.</h1><a href="javascript:history.back()">Back</a></div>'), 400);
-  await env.DB.prepare('INSERT INTO responses (created_at, filled_by, name, phone, email, company, data) VALUES (?,?,?,?,?,?,?)')
-    .bind(new Date().toISOString(), g('filled_by'), name, g('phone', 40), g('email').toLowerCase(), g('company'), JSON.stringify(data)).run();
+  const now = new Date().toISOString(), cid = g('client_id', 80), phone = g('phone', 40), digits = phone.replace(/\D/g, '').slice(-10);
+  // Same submission retried (client_id) or same founder again (phone): update their entry, no duplicate.
+  let existing = cid ? await env.DB.prepare('SELECT id FROM responses WHERE client_id=? AND client_id<>\'\' LIMIT 1').bind(cid).first() : null;
+  if (!existing && digits.length === 10) {
+    const { results } = await env.DB.prepare('SELECT id, phone FROM responses ORDER BY id DESC').all();
+    existing = results.find((r) => String(r.phone).replace(/\D/g, '').slice(-10) === digits) || null;
+  }
+  const vals = [g('filled_by'), name, phone, g('email').toLowerCase(), g('company'), JSON.stringify(data), cid];
+  if (existing) await env.DB.prepare('UPDATE responses SET filled_by=?, name=?, phone=?, email=?, company=?, data=?, client_id=?, updated_at=? WHERE id=?').bind(...vals, now, existing.id).run();
+  else await env.DB.prepare('INSERT INTO responses (filled_by, name, phone, email, company, data, client_id, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(...vals, now).run();
   if ((req.headers.get('accept') || '').includes('json')) return Response.json({ ok: true });
   return Response.redirect(new URL(req.url).origin + '/', 303);
 }
@@ -103,10 +111,10 @@ function adminPage(rows) {
   const table = `<div class="tw"><table><thead><tr><th></th>${cols.map((k) => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><td><form method="post" action="/admin/delete" onsubmit="return confirm('Delete ${esc(r.name).replace(/'/g, '')}?')"><input type="hidden" name="id" value="${r.id}"><button title="Delete">×</button></form></td>${cols.map((k) => `<td>${esc(k in r ? (k === 'created_at' ? new Date(r[k]).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : r[k]) : flat(r.d[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   return page('Admin · ' + TITLE, `<div class="wrap wide"><header><div class="eyebrow">Admin · live</div><h1>D2C Founders Meetup</h1>
 <p class="sub"><a href="/admin/export.csv">Download all responses (CSV)</a> · <a href="/admin/people.csv">People of TFC import (CSV)</a> · <a href="/qr">QR page</a></p></header>
-<div class="stats"><div class="stat"><b>${c.total}</b><span>checked in</span></div><div class="stat"><b>${c.raising}</b><span>raising (now / 6 mo)</span></div><div class="stat"><b>${c.razorpay}</b><span>use Razorpay</span></div><div class="stat"><b>${c.shopify}</b><span>on Shopify</span></div></div>
+<div class="big"><b>${c.total}</b><span>founders checked in</span><a href="/admin/count">Projector view ↗</a></div><div class="stats"><div class="stat"><b>${c.raising}</b><span>raising (now / 6 mo)</span></div><div class="stat"><b>${c.razorpay}</b><span>use Razorpay</span></div><div class="stat"><b>${c.shopify}</b><span>on Shopify</span></div></div>
 <div class="grid">${list('Top problems', c.problems)}${list('Biggest monthly cost', c.costs)}${list('Join association?', c.join)}${list('Category', c.category)}${list('Stage', c.stage)}</div>
 ${table}</div><script>setTimeout(()=>location.reload(),30000)</script>`,
-  `.wide{max-width:1200px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:var(--teal);color:var(--paper);border-radius:12px;padding:14px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;opacity:.8}
+  `.wide{max-width:1200px}.big{background:var(--teal);color:var(--paper);border-radius:18px;padding:22px 26px;margin:0 0 12px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}.big b{font-family:Ortica,Georgia,serif;font-weight:300;font-size:88px;line-height:1}.big span{font-size:22px}.big a{margin-left:auto;color:var(--paper);font-size:14px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:var(--teal);color:var(--paper);border-radius:12px;padding:14px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;opacity:.8}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}.bar{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-bottom:1px dotted var(--line)}
 .tw{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fffdf8;margin-top:12px}table{border-collapse:collapse;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}th{position:sticky;top:0;background:#efe8d9}td button{border:0;background:none;color:#a33;cursor:pointer;font-size:16px}a{color:var(--teal)}`);
 }
@@ -121,6 +129,7 @@ export default {
       if (!authed(req, env)) return new Response('Password required', { status: 401, headers: { 'www-authenticate': 'Basic realm="TFC D2C admin"' } });
       const rows = await load(env);
       if (p === '/admin') return html(adminPage(rows));
+      if (p === '/admin/count') return html(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${rows.length} checked in</title><style>${FONTS}body{background:var(--teal);color:var(--paper);height:100vh;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}b{font-family:Ortica,Georgia,serif;font-weight:300;font-size:38vh;line-height:1}p{font-size:5vh;margin:2vh 0 0}small{font-size:2.4vh;opacity:.75;letter-spacing:.14em;text-transform:uppercase}</style></head><body><small>The Founding Co · D2C Founders Meetup</small><b>${rows.length}</b><p>founders checked in</p><script>setTimeout(()=>location.reload(),10000)</script></body></html>`);
       if (p === '/admin/delete' && req.method === 'POST') {
         const id = Number((await req.formData()).get('id'));
         await env.DB.prepare('DELETE FROM responses WHERE id=?').bind(id).run();
