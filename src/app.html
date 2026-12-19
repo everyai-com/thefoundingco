@@ -71,6 +71,7 @@ tr.r.picked td{background:var(--sel)}
 <body>
 <aside>
   <div class="brand"><span>👥 People of TFC</span><button id="menubtn" onclick="this.closest('aside').classList.toggle('open')">☰ Views</button></div>
+  <div class="nav" id="nav-meetup" onclick="go('#/meetup')">◈ D2C meetup</div>
   <div class="nav" id="nav-graph" onclick="go('#/graph')">◎ Connection graph</div>
   <div class="sec">Views</div>
   <div id="views"></div>
@@ -163,7 +164,7 @@ function views(){
     var s=v.role?'Roles':v.sheet?'Sheets':v.id==='all'?'':'Saved views';
     if(s!==sec){if(sec==='Roles')h+=addRoleNav();sec=s;h+='<div class="sec">'+s+'</div>'}
     var n=PEOPLE.filter(function(p){return match(p,v.filters,'')}).length,custom=!v.role&&!v.sheet&&v.id!=='all';
-    h+='<div class="nav'+(V.id===v.id&&location.hash.indexOf('graph')<0&&location.hash!=='#/trash'?' on':'')+'" data-v="'+esc(v.id)+'"><span>'+(v.role?chip(v.name,v.role.color):v.sheet?'<span class="chip c-sheet">'+esc(v.name)+'</span>':(custom?'☆ ':'')+esc(v.name))+'</span><span>'+
+    h+='<div class="nav'+(V.id===v.id&&location.hash!=='#/meetup'&&location.hash.indexOf('graph')<0&&location.hash!=='#/trash'?' on':'')+'" data-v="'+esc(v.id)+'"><span>'+(v.role?chip(v.name,v.role.color):v.sheet?'<span class="chip c-sheet">'+esc(v.name)+'</span>':(custom?'☆ ':'')+esc(v.name))+'</span><span>'+
       (v.role?'<span class="x" data-role="'+esc(v.name)+'">⋯</span>':custom?'<span class="x" data-del="'+esc(v.id)+'">×</span>':'')+'<small>'+n+'</small></span></div>';
   });
   if(sec==='Roles')h+=addRoleNav();
@@ -175,6 +176,7 @@ function views(){
       i.onkeydown=function(k){k.stopPropagation();if(k.key==='Enter'&&i.value.trim())post('/api/roles',{name:i.value.trim(),color:COLORS[META.roles.length%9]}).then(reloadMeta);if(k.key==='Escape')views()};i.onblur=function(){setTimeout(views,150)};return}
     var n=e.target.closest('[data-v]');if(n)go('#/v/'+encodeURIComponent(n.dataset.v));
   };
+  document.getElementById('nav-meetup').classList.toggle('on',location.hash==='#/meetup');
   document.getElementById('nav-graph').classList.toggle('on',location.hash==='#/graph');document.getElementById('nav-trash').classList.toggle('on',location.hash==='#/trash');trashCount();
 }
 function addRoleNav(){return '<div class="nav navadd" id="addrole">+ Add role</div>'}
@@ -578,6 +580,7 @@ function peek(id,find){
           return '<div>'+esc(c.l)+'</div><div><div class="pv" data-k="'+esc(c.k)+'">'+(h||'<span style="color:#c7c6c4">Empty</span>')+'</div>'+
             (c.k==='linkedin'?(!p.cand||p.cand.error||!p.cand.url&&!p.cand.loading?'<button class="btn act" data-find style="padding-left:0">🔎 Find LinkedIn</button>':'')+candHTML(p):'')+'</div>'}).join('')+'</div>'+
         '<h3>Notes</h3><textarea id="notes" placeholder="Add notes…">'+esc(p.notes)+'</textarea><div class="saved" id="saved"></div>'+
+        profileAnswers(p.id)+
         (d.appearances.length?'<h3>Sources &amp; events</h3>':'')+d.appearances.map(function(a){
           return '<div class="card"><b>'+esc(SRCNAME[a.source]||a.source)+'</b> <span class="st">· '+esc(a.status||'')+'</span>'+
             Object.keys(a.detail).map(function(k){var v=a.detail[k];return '<div class="kv"><span>'+esc(k)+':</span> '+(/^https?:/.test(v)?'<a target="_blank" style="color:var(--blue)" href="'+esc(v)+'">'+esc(v)+'</a>':esc(v))+'</div>'}).join('')+'</div>'}).join('')+
@@ -658,9 +661,44 @@ function graph(){
 }
 
 
+var D2C, meetupSource='D2C Founders Meetup · 19 Dec 2026';
+function values(v){return [].concat(v).filter(x=>x!=null&&x!=='')}
+function answerCard(r,link){
+  var action=r.person?'<a href="#/p/'+r.person+'">Open profile →</a>':r.review?'Needs review':'Awaiting sync';
+  return '<div class="card" style="overflow-wrap:anywhere;padding:16px">'+
+    (link?'<div style="float:right">'+action+'</div>':'')+
+    '<b>'+esc(r.name)+'</b> · '+esc(r.company)+'<div class="kv">'+esc([r.email,r.phone].filter(Boolean).join(' · '))+'</div>'+
+    '<div class="sub">Submitted '+esc(r.created_at)+(r.updated_at?' · Updated '+esc(r.updated_at):'')+
+    (r.filled_by?' · Filled by '+esc(r.filled_by):'')+'</div>'+
+    Object.entries(r.answers).map(([k,v])=>'<div class="kv"><span>'+esc(Object.hasOwn(D2C.labels,k)?D2C.labels[k]:k)+'</span>  '+
+      (values(v).map(esc).join('  •  ')||'—')+'</div>').join('')+'</div>';
+}
+function profileAnswers(id){
+  if(!D2C)return '<div class="sub">Meetup responses unavailable</div>';
+  var rows=D2C.rows.filter(r=>r.person===id);
+  return rows.length?'<h3>D2C meetup responses</h3>'+rows.map(r=>answerCard(r,false)).join(''):'';
+}
+function meetupView(){
+  views();
+  var M=document.getElementById('main');
+  M.innerHTML='<h1>D2C Founders Meetup</h1>';
+  if(!D2C){M.innerHTML+='<p>Responses unavailable. Reload to retry.</p>';return}
+  var rows=D2C.rows, linked=new Set(rows.map(r=>r.person).filter(Boolean));
+  var stats=['category','stage','raising','problems'].map(k=>{
+    var counts=new Map();
+    rows.forEach(r=>new Set(values(r.answers[k])).forEach(v=>counts.set(v,(counts.get(v)||0)+1)));
+    if(!counts.size)return '';
+    return '<div class="card"><b>'+esc(D2C.labels[k]||k)+'</b>'+
+      [...counts].sort((a,b)=>b[1]-a[1]).map(([v,n])=>'<div class="kv"><b style="float:right">'+n+'</b>'+esc(v)+'</div>').join('')+'</div>';
+  });
+  M.innerHTML+='<p class="sub">'+rows.length+' responses · '+linked.size+' linked people · '+rows.filter(r=>r.review).length+' need review</p>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;overflow-wrap:anywhere">'+stats.join('')+'</div>'+
+    '<h3>All responses</h3>'+rows.map(r=>answerCard(r,true)).join('');
+}
 function route(){var as=document.querySelector('aside');if(as)as.classList.remove('open');
 
   var h=location.hash||'#/',m;closePeek();closeMenus();document.getElementById('main').onclick=null;
+  if(h==='#/meetup')return meetupView();
   if(h==='#/graph'){views();return graph()}
   if(h==='#/trash')return trashView();
   if((m=h.match(/^#\/p\/(\d+)/))){openView('all');return peek(+m[1])}
@@ -668,7 +706,14 @@ function route(){var as=document.querySelector('aside');if(as)as.classList.remov
   openView('all');
 }
 function reloadMeta(){return api('/api/meta').then(function(m){META=m;buildCols();roleOrder();views()})}
-Promise.all([api('/api/people'),api('/api/meta'),api('/api/people?trash=1')]).then(function(r){
+Promise.all([api('/api/people'),api('/api/meta'),api('/api/people?trash=1'),api('/api/meetup').catch(()=>null)]).then(function(r){
+  D2C=r[3]?.rows?r[3]:null;
+  if(D2C){
+    var linked=new Set(D2C.rows.map(row=>row.person));
+    r[0].forEach(p=>{
+      if(linked.has(p.id))p.sources=[p.sources,meetupSource].filter(Boolean).join(',');
+    });
+  }
   TRASH=r[2].map(prep);
   META=r[1];buildCols();var ev={},src={};
   PEOPLE=r[0].map(function(p){prep(p);p.ev.forEach(function(x){ev[x]=1});p.src.forEach(function(x){src[x]=1});return p});

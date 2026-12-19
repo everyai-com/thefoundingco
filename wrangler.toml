@@ -14,3 +14,12 @@ migrations_dir = "migrations"
 binding = "EXA_API_KEY"
 store_id = "5bea998e3a9045869566048f86f3e9f1"
 secret_name = "tfc_exa_api_key"
+
+[[d1_databases]]
+binding = "MEETUP"
+database_name = "tfc-d2c-meetup"
+database_id = "8463eb42-8f61-47a4-8824-7aa03bcb027a"
+migrations_dir = "apps/d2c-meetup/migrations"
+
+[triggers]
+crons = ["*/5 * * * *"]
