@@ -1,5 +1,5 @@
 // One-question-per-screen form (client-rendered from QUESTIONS).
-import { QUESTIONS } from './questions.js';
+import { QUESTIONS, EMAIL } from './questions.js';
 
 export const FONTS = `
 @font-face{font-family:Ortica;src:url(/f/ortica-300.woff2) format("woff2");font-weight:300;font-display:swap}
@@ -65,9 +65,11 @@ export function formPage(host) {
 <div class="foot" id="foot"><div><button class="next" id="next" type="button">Next</button><div class="err" id="err"></div></div></div>
 <script>
 const Q=${JSON.stringify(QUESTIONS)};const HOST=${JSON.stringify(host)};
+const validEmail=()=>${EMAIL}.test((S.a.email||'').trim());
 const KEY='tfc-d2c-v1'+(HOST?':'+HOST:'');
 let S={};try{S=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 S.a=S.a||{};S.step=S.step||0;
+if(S.step>1&&!validEmail())S.step=1;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const steps=['welcome','contact',...Q.map((_,i)=>i),'review'];
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -83,7 +85,7 @@ function render(){
  let h='';
  if(st==='welcome'){h='<div class="screen welcome"><div class="head"><img class="logo" src="/logo.svg" alt="The Founding Co" style="height:22px;margin-bottom:6px"><img class="charminar" src="/charminar.svg" alt=""></div><div class="eyebrow">Hyderabad · 19 Dec 2026</div><h1>Welcome to The Founding Co · D2C Founders Meetup</h1><p class="hint">Check in and tell us about your brand. Your answers shape the TFC D2C association and its partner deals.</p><div class="meta"><span>About 90 seconds</span><span>10 quick questions, mostly taps</span></div><p class="priv">Only the TFC team sees your answers. We share insights in aggregate, never individual responses.</p>'+(HOST?'<span class="host">Host: '+esc(HOST)+'</span>':'')+'</div>';$('#next').textContent=Object.keys(S.a).length?'Continue':'Start';}
  else if(st==='contact'){const c=S.a;h='<div class="screen"><div class="eyebrow">Check in</div><h2>Who are you?</h2>'+
-  [['name','Full name','text','name'],['phone','Phone','tel','tel'],['email','Email (optional)','email','email'],['company','Company / brand','text','organization']].map(([k,l,t,ac])=>'<div class="f"><label for="c_'+k+'">'+l+'</label><input class="t" id="c_'+k+'" data-k="'+k+'" type="'+t+'" autocomplete="'+ac+'"'+(t==='tel'?' inputmode="tel"':'')+(t==='email'?' inputmode="email"':'')+' value="'+esc(c[k]||'')+'"></div>').join('')+'</div>';$('#next').textContent='Next';}
+  [['name','Full name','text','name'],['phone','Phone','tel','tel'],['email','Email (required)','email','email'],['company','Company / brand','text','organization']].map(([k,l,t,ac])=>'<div class="f"><label for="c_'+k+'">'+l+'</label><input class="t" id="c_'+k+'" data-k="'+k+'" type="'+t+'" autocomplete="'+ac+'"'+(t==='tel'?' inputmode="tel"':'')+(t==='email'?' required inputmode="email"':'')+' value="'+esc(c[k]||'')+'"></div>').join('')+'</div>';$('#next').textContent='Next';}
  else if(st==='review'){h='<div class="screen"><div class="eyebrow">All set</div><h2>Ready to check in, '+esc((S.a.name||'').split(' ')[0])+'?</h2><p class="hint">Tap below to check in'+(brand()?' '+brand():'')+'. You can go back to change anything.</p></div>';$('#next').textContent='Submit & check in';}
  else{const q=Q[st];h='<div class="screen"><div class="eyebrow">Question '+q.n+(st>0&&brand()?' · '+brand():'')+'</div>'+(st===0&&first()?'<p class="greet">Thanks '+first()+'. A few quick ones about '+(brand()||'your brand')+'.</p>':'')+'<h2>'+esc(q.title)+'</h2>'+(q.hint?'<p class="hint">'+esc(q.hint)+'</p>':'')+q.fields.filter(visible).map(field).join('')+'</div>';
   $('#next').textContent=st===Q.length-1&&!S.a.notes?'Skip':'Next';}
@@ -95,15 +97,33 @@ function field(f){const v=S.a[f.id];let h='<div class="f" data-f="'+f.id+'">';if
  else if(f.type==='textarea')h+='<textarea class="t" data-k="'+f.id+'" placeholder="'+esc(f.placeholder||'')+'">'+esc(v||'')+'</textarea>';
  else h+='<input class="t" data-k="'+f.id+'" value="'+esc(v||'')+'">';return h+'</div>';}
 function ok(){const st=steps[S.step];
- if(st==='contact'){const a=S.a;if(!(a.name||'').trim())return 'Please add your name.';if((a.phone||'').replace(/\\D/g,'').length<10)return 'Please add a 10-digit phone number.';if(!(a.company||'').trim())return 'Please add your company or brand.';}
+ if(st==='contact'){const a=S.a;if(!(a.name||'').trim())return 'Please add your name.';if((a.phone||'').replace(/\\D/g,'').length<10)return 'Please add a 10-digit phone number.';if(!validEmail())return 'Please enter a valid email address.';if(!(a.company||'').trim())return 'Please add your company or brand.';}
  return '';}
-function update(){const st=steps[S.step];$('#next').disabled=false;if(st==='contact')$('#next').disabled=!!ok();
- if(typeof st==='number'&&st<Q.length-1){const fs=Q[st].fields.filter(visible);$('#next').disabled=!fs.some(f=>{const v=S.a[f.id];return Array.isArray(v)?v.length:v})}
+function update(){const st=steps[S.step];$('#next').disabled=false;if(st==='contact'){
+  $('#next').disabled=!!ok();
+  $('#err').textContent=S.a.email&&!validEmail()?'Enter a valid email, like name@example.com.':'';
+ }
+ if(typeof st==='number'&&st<Q.length-1){const fs=Q[st].fields.filter(visible);if(fs.every(f=>f.optional)){
+   $('#next').textContent=S.a.problems?.length?'Next':'Skip';
+   return;
+  }
+  $('#next').disabled=!fs.filter(f=>!f.optional).some(f=>{const v=S.a[f.id];return Array.isArray(v)?v.length:v})}
  if(st===Q.length-1)$('#next').textContent=(S.a.notes||'').trim()?'Next':'Skip';}
 function autoAdvance(){const st=steps[S.step];if(typeof st!=='number')return;const fs=Q[st].fields.filter(visible);
  if(fs.every(f=>f.type==='single'&&S.a[f.id]&&S.a[f.id]!=='Other'))setTimeout(()=>{if(steps[S.step]===st)go(1)},260);}
 document.addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;const id=b.dataset.id,v=b.dataset.v;const f=Q.flatMap(q=>q.fields).find(x=>x.id===id);
- if(f.type==='single'){S.a[id]=v;}else{let a=S.a[id]||[];if(a.includes(v))a=a.filter(x=>x!==v);else{if(f.max&&a.length>=f.max){$('#err').textContent='Pick up to '+f.max+'. Tap one to remove it.';return}a=[...a,v]}S.a[id]=a;}
+ if(f.type==='single')S.a[id]=f.optional&&S.a[id]===v?'':v;
+ else{
+  const a=S.a[id]||[];
+  if(a.includes(v))S.a[id]=a.filter(x=>x!==v);
+  else if(v===f.exclusive)S.a[id]=[v];
+  else S.a[id]=[...a.filter(x=>x!==f.exclusive),v];
+ }
+ if(id==='content_by'&&S.a[id].includes(f.exclusive)){
+  delete S.a.channels;
+  delete S.a.channels_other;
+  delete S.a.content_spend;
+ }
  save();const st=steps[S.step];buzz();const hadShow=Q[st].fields.some(x=>x.showIf||x.hideIf);if(hadShow){render()}else{
  document.querySelectorAll('.opt[data-id="'+id+'"]').forEach(x=>x.classList.toggle('on',f.type==='multi'?S.a[id].includes(x.dataset.v):S.a[id]===x.dataset.v));
  const o=document.querySelector('[data-k="'+id+'_other"]');if(o){const on=f.type==='multi'?S.a[id].includes('Other'):S.a[id]==='Other';o.style.display=on?'block':'none';if(on&&!o.value)o.focus()}
@@ -121,7 +141,8 @@ const setQueue=q=>{try{localStorage.setItem(QKEY,JSON.stringify(q))}catch(e){}};
 async function send(item){const fd=new FormData();for(const[k,v]of item.f)fd.append(k,v);
  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),20000);
  try{const r=await fetch('/submit',{method:'POST',body:fd,headers:{accept:'application/json'},signal:ctl.signal});return r.ok}catch(e){return false}finally{clearTimeout(t)}}
-async function flush(){if(sending)return;sending=true;try{for(const it of queue()){if(await send(it)){setQueue(queue().filter(x=>x.id!==it.id));const q=document.querySelector('.queued[data-id="'+it.id+'"]');if(q)q.textContent='✓ Sent. You\\'re all checked in.'}else break}}finally{sending=false}}
+function validQueuedEmail(it){return ${EMAIL}.test((it.f.find(([k])=>k==='email')?.[1]||'').trim())}
+async function flush(){if(sending)return;sending=true;try{for(const it of queue()){if(!validQueuedEmail(it))continue;if(await send(it)){setQueue(queue().filter(x=>x.id!==it.id));const q=document.querySelector('.queued[data-id="'+it.id+'"]');if(q)q.textContent='✓ Sent. You\\'re all checked in.'}else break}}finally{sending=false}}
 setInterval(flush,6000);addEventListener('online',flush);flush();
 $('#next').onclick=async()=>{const e=ok();if(e){$('#err').textContent=e;return}
  if(steps[S.step]!=='review')return go(1);

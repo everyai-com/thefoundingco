@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { QUESTIONS, FIELDS } from './questions.js';
+import { QUESTIONS, FIELDS, EMAIL } from './questions.js';
 import { formPage, FONTS } from './form.js';
 
 const TITLE = 'The Founding Co · D2C Founders Meetup';
@@ -37,13 +37,20 @@ function page(title, body, extra = '') {
 
 async function submit(req, env) {
   const fd = await req.formData();
+  const email = String(fd.get('email') || '').trim();
+  if (!EMAIL.test(email)) return new Response('Please enter a valid email address.', { status: 400 });
   const data = {};
   for (const f of FIELDS) {
     const vals = fd.getAll(f.id).map((v) => String(v).trim()).filter(Boolean);
-    let v = f.type === 'multi' ? vals.slice(0, f.max || 99) : (vals[0] || '');
+    let v = f.type === 'multi' ? vals : (vals[0] || '');
+    if (f.exclusive && vals.includes(f.exclusive)) v = [f.exclusive];
     const other = String(fd.get(f.id + '_other') || '').trim();
     if (other) v = Array.isArray(v) ? v.map((x) => (x === 'Other' ? 'Other: ' + other : x)) : (v === 'Other' ? 'Other: ' + other : v);
     data[f.id] = v;
+  }
+  if (data.content_by.includes('N/A')) {
+    data.channels = [];
+    data.content_spend = '';
   }
   const g = (k, n = 200) => String(fd.get(k) || '').trim().slice(0, n);
   const name = g('name');
@@ -55,7 +62,7 @@ async function submit(req, env) {
     const { results } = await env.DB.prepare('SELECT id, phone FROM responses ORDER BY id DESC').all();
     existing = results.find((r) => String(r.phone).replace(/\D/g, '').slice(-10) === digits) || null;
   }
-  const vals = [g('filled_by'), name, phone, g('email').toLowerCase(), g('company'), JSON.stringify(data), cid];
+  const vals = [g('filled_by'), name, phone, email.toLowerCase(), g('company'), JSON.stringify(data), cid];
   if (existing) await env.DB.prepare('UPDATE responses SET filled_by=?, name=?, phone=?, email=?, company=?, data=?, client_id=?, updated_at=? WHERE id=?').bind(...vals, now, existing.id).run();
   else await env.DB.prepare('INSERT INTO responses (filled_by, name, phone, email, company, data, client_id, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(...vals, now).run();
   if ((req.headers.get('accept') || '').includes('json')) return Response.json({ ok: true });
@@ -112,7 +119,7 @@ function adminPage(rows) {
   return page('Admin · ' + TITLE, `<div class="wrap wide"><header><div class="eyebrow">Admin · live</div><h1>D2C Founders Meetup</h1>
 <p class="sub"><a href="/admin/export.csv">Download all responses (CSV)</a> · <a href="/admin/people.csv">People of TFC import (CSV)</a> · <a href="/qr">QR page</a></p></header>
 <div class="big"><b>${c.total}</b><span>founders checked in</span><a href="/admin/count">Projector view ↗</a></div><div class="stats"><div class="stat"><b>${c.raising}</b><span>raising (now / 6 mo)</span></div><div class="stat"><b>${c.razorpay}</b><span>use Razorpay</span></div><div class="stat"><b>${c.shopify}</b><span>on Shopify</span></div></div>
-<div class="grid">${list('Top problems', c.problems)}${list('Biggest monthly cost', c.costs)}${list('Join association?', c.join)}${list('Category', c.category)}${list('Stage', c.stage)}</div>
+<div class="grid">${list('Top bottlenecks right now', c.problems)}${list('Biggest monthly cost', c.costs)}${list('Join association?', c.join)}${list('Category', c.category)}${list('Annual revenue', c.stage)}</div>
 ${table}</div><script>setTimeout(()=>location.reload(),30000)</script>`,
   `.wide{max-width:1200px}.big{background:var(--teal);color:var(--paper);border-radius:18px;padding:22px 26px;margin:0 0 12px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}.big b{font-family:Ortica,Georgia,serif;font-weight:300;font-size:88px;line-height:1}.big span{font-size:22px}.big a{margin-left:auto;color:var(--paper);font-size:14px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:var(--teal);color:var(--paper);border-radius:12px;padding:14px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;opacity:.8}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}.bar{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-bottom:1px dotted var(--line)}
