@@ -72,16 +72,30 @@ async function submit(req, env) {
 async function qrPage(origin) {
   const svg = await QRCode.toString(origin + '/', { type: 'svg', margin: 0, color: { dark: '#14140F', light: '#00000000' }, errorCorrectionLevel: 'M' });
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan to check in · The Founding Co</title><style>${FONTS}
-@page{size:A4;margin:0}html,body{height:100%}
-.sheet{width:210mm;min-height:297mm;margin:0 auto;padding:18mm 18mm 14mm;display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--paper);position:relative;overflow:hidden}
-.logo{height:9mm;margin-bottom:12mm}.eyebrow{font-size:4mm;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:500}
-h1{font-family:Ortica,Georgia,serif;font-weight:300;font-size:21mm;line-height:1;margin:4mm 0 3mm;color:var(--teal)}.sub{font-size:6mm;margin:0 0 9mm}
-.qr{width:112mm;padding:7mm;border:0.8mm solid var(--teal);border-radius:7mm;background:#FBF8F1}.qr svg{display:block;width:100%;height:auto}
-.url{margin-top:6mm;font-size:5mm;color:var(--teal);font-weight:500}.ch{width:58mm;margin-top:auto;opacity:.95}
-@media screen{body{background:#e9e3d6}.sheet{box-shadow:0 2px 30px rgba(0,0,0,.08);margin:16px auto}}
-@media screen and (max-width:800px){.sheet{width:100%;min-height:auto;padding:28px 20px}}
-@media print{body{background:var(--paper)}.sheet{margin:0}}
-</style></head><body><div class="sheet"><img class="logo" src="/logo.svg" alt="The Founding Co"><div class="eyebrow">D2C Founders Meetup · 19 Dec 2026</div><h1>Scan to check in</h1><p class="sub">Point your phone camera here. About 90 seconds.</p><div class="qr">${svg}</div><div class="url">${esc(origin.replace(/^https?:\/\//, ''))}</div><img class="ch" src="/charminar.svg" alt="The Charminar"></div></body></html>`;
+@page{size:A4;margin:0}
+body{background:white;color:var(--teal)}
+main{font-size:min(1.75vw,1.18svh,16px);min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3em 0}
+.logo{width:16em}
+h1{font:300 4.4em/1.05 Ortica,Georgia,serif;margin:1.25em 0 .35em}
+p{font-size:1.45em;margin:0}
+.qr{width:30em;margin:5em 0 3.7em}
+.qr svg{display:block;width:100%;height:auto}
+strong{font-size:2em;font-weight:500}
+footer{width:30em;border-top:1px solid #bdb5a5;margin-top:3.3em;padding-top:1em;font-size:1.5em;line-height:1.7}
+@media screen and (max-width:600px){
+  main{font-size:2.35vw}
+  p,footer{font-size:max(1.6em,14px)}
+  footer{width:90%}
+}
+@media print{main{font-size:3.46mm;min-height:296mm}}
+</style></head><body><main>
+<img class="logo" src="/logo.svg" alt="The Founding Co">
+<h1>D2C Founders of<br>Hyderabad @ TFC</h1>
+<p>An intimate gathering of 20+ founders</p>
+<div class="qr">${svg}</div>
+<strong>Scan to check in</strong>
+<footer>Saturday 19 December 2026 &nbsp; · &nbsp; 5–7 pm<br>The Founding Co., Rai Durg</footer>
+</main></body></html>`;
 }
 
 // ---------- admin ----------
