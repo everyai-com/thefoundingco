@@ -1,0 +1,7 @@
+.research/
+.dist/
+.cache/
+*.log
+.dev.vars*
+*.pdf
+*.zip
