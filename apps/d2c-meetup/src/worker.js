@@ -91,10 +91,10 @@ footer{width:30em;border-top:1px solid #bdb5a5;margin-top:3.3em;padding-top:1em;
 </style></head><body><main>
 <img class="logo" src="/logo.svg" alt="The Founding Co">
 <h1>D2C Founders of<br>Hyderabad @ TFC</h1>
-<p>An intimate gathering of 20+ founders</p>
+<p>Founder questionnaire</p>
 <div class="qr">${svg}</div>
 <strong>Scan to check in</strong>
-<footer>Saturday 19 December 2026 &nbsp; · &nbsp; 5–7 pm<br>The Founding Co., Rai Durg</footer>
+<footer>Saturday 19 December 2026 &nbsp; · &nbsp; 5–7 pm<br>The Founding Co., Hyderabad</footer>
 </main></body></html>`;
 }
 
