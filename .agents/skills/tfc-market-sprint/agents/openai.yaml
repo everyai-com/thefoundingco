@@ -1,0 +1,4 @@
+interface:
+  display_name: "TFC Market Sprint"
+  short_description: "Research demand and alternatives in any market"
+  default_prompt: "Use $tfc-market-sprint to evaluate demand, alternatives and risks for my one-line idea, URL or attached files."
