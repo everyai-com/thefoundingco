@@ -30,13 +30,15 @@ export const symbol = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height
     <path d="M9 28C17 28 22 12 31 12" stroke="#fff"/>
   </g></svg>`
 
-function masthead(active) {
+function masthead(active, tabs) {
+  const links = [...nav]
+  links.splice(2,0,...tabs.map(study => [study.id,study.tab,study.icon]))
   return `<a class="skip-content" href="#lab-main">Skip to content</a>
   <header class="mast"><div class="frame mast-row">
     <a class="brand" aria-label="Collagen Lab home" href="./">${symbol}<span>Collagen Lab</span></a>
-    <nav class="tabs" aria-label="Main">${nav.map(([id, label, glyph]) =>
+    <nav class="tabs" aria-label="Main">${links.map(([id, label, glyph]) =>
       `<a href="${id === 'index' ? './' : id + '.html'}" ${active === id ? 'aria-current="page"' : ''}>
-         ${icon(glyph, 16)}<span>${label}</span></a>`).join('')}
+         ${icon(glyph, 16)}<span>${text(label)}</span></a>`).join('')}
     </nav>
     <div class="right-tools">
       <button class="finder" data-search aria-label="Search across the research" aria-keyshortcuts="Control+K Meta+K /">${icon('search',17)}<span>Search</span><kbd>/</kbd></button>
@@ -52,7 +54,7 @@ export function dialog(name, title, body, cls = '') {
   </dialog>`
 }
 
-export function layout({name, title, active = name, body, script = [], styles = [], preload = ''}) {
+export function layout({name, title, active = name, body, script = [], styles = [], preload = '', tabs = []}) {
   return `<!doctype html><html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${text(title)} · Collagen Lab</title>
@@ -65,7 +67,7 @@ export function layout({name, title, active = name, body, script = [], styles = 
   <script type="module" src="global.js"></script>
   ${script.map(js=>`<script defer src="${js}"></script>`).join('\n')}
   </head><body class="pg-${name}">
-  ${masthead(active)}
+  ${masthead(active,tabs)}
   <main id="lab-main" class="frame">${body}</main>
   <footer class="foot"><div class="frame"><span>${icon('lock-keyhole',15)} Private review &nbsp; / &nbsp; Research use only</span>
     <a href="library.html#sources">Sources</a><a href="library.html#downloads">Downloads</a><a href="#lab-main">Top ${icon('arrow-up',14)}</a></div></footer>

@@ -49,6 +49,7 @@ test('only a valid invitation without the trailing slash gets a relative redirec
 
 test('every page, model and download goes through the same gate',async ()=>{
   for (const [path,mime] of [['','text/html'],['files/record.pdf','application/pdf'],
+    ['files/sample.pdf','application/pdf'],
     ['files/grid.csv','text/csv'],['files/example.zip','application/zip'],['src.js','application/javascript']]) {
     for (const method of ['GET','HEAD']) {
       const env = { INVITE:key, ASSETS:{fetch(request) {
@@ -65,7 +66,8 @@ test('every page, model and download goes through the same gate',async ()=>{
       })
       assert.equal(result.status,200)
       assert.equal(result.headers.get('content-type'),mime)
-      if (path.endsWith('.pdf')) assert.match(result.headers.get('content-disposition'),/inline/)
+      if (path.endsWith('.pdf')) assert.equal(result.headers.get('content-disposition'),
+        path==='files/record.pdf' ? 'inline; filename="trial-record.pdf"' : 'inline; filename="sample.pdf"')
       if (/\.(csv|zip)$/.test(path)) assert.match(result.headers.get('content-disposition'),/attachment/)
       privateHeaders(result)
       assert.equal(await result.text(),method==='GET' ? 'fixture' : '')

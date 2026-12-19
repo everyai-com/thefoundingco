@@ -44,7 +44,10 @@ export default {
     if (!asset.ok) return deny()
     const headers = new Headers(asset.headers)
     for (const [key, value] of Object.entries(security)) headers.set(key, value)
-    if (file.endsWith('.pdf')) headers.set('Content-Disposition', 'inline; filename="trial-record.pdf"')
+    if (file.endsWith('.pdf')) {
+      const name = file === 'files/record.pdf' ? 'trial-record.pdf' : path.at(-1)
+      headers.set('Content-Disposition', 'inline; filename="' + name + '"')
+    }
     if (/\.(zip|csv|py|cjs)$/.test(file)) headers.set('Content-Disposition', 'attachment')
     return new Response(asset.body, { status: asset.status, headers })
   }

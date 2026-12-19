@@ -63,6 +63,7 @@ hr{border:0;border-top:1px solid var(--line);margin:24px 0}
 .skip-content:focus{top:10px}
 :is(div,main).frame{width:min(calc(100% - 2 * var(--edge)),var(--shell));margin-inline:auto}
 #lab-main{min-height:calc(100vh - 208px)}
+.full-study{container:paper / inline-size}
 .mast{position:sticky;top:0;z-index:12;background:var(--card);border-bottom:1px solid var(--line)}
 .mast-row,.brand,.right-tools,.tabs,.tabs a,.finder,.actions-top,.btn,.plain,.back,.box-icon,.foot>div,.foot a,.foot span,.intro,.document-title{display:flex;align-items:center}
 .mast-row{height:70px;gap:clamp(22px,4vw,68px)}
@@ -71,6 +72,7 @@ hr{border:0;border-top:1px solid var(--line);margin:24px 0}
 .brand>svg{width:34px;height:34px}
 .right-tools{margin-left:auto;gap:10px;flex-shrink:0}
 .tabs{gap:clamp(16px,2.05vw,34px);height:100%;justify-content:center}
+.tabs:has(a:nth-child(6)){gap:clamp(12px,1.6vw,27px)}
 .tabs a{height:100%;border-bottom:3px solid transparent;padding-top:4px;gap:8px;color:var(--dim);font-size:.92rem;letter-spacing:-.02em;font-weight:540}
 .tabs a[aria-current],.tabs a:hover{color:var(--main)}
 .tabs a[aria-current]{font-weight:680;border-color:var(--main)}
@@ -160,6 +162,8 @@ body:has(dialog[open]){overflow:hidden}
   .mast .brand{font-size:1.18rem;gap:8px}
   .brand>svg{width:30px;height:30px}
   .tabs{grid-row:2;grid-column:1/-1;height:43px;gap:4px;justify-content:space-between}
+  .tabs:has(a:nth-child(6)){gap:4px;overflow-x:auto;scrollbar-width:thin}
+  .tabs a{white-space:nowrap}
   .tabs a{font-size:clamp(.78rem,2.9vw,.9rem);padding:0 2px}
   .intro h1{font-size:clamp(2rem,7.3vw,2.45rem)}
   .intro .sub{font-size:.93rem}
@@ -174,6 +178,7 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:405px){
   :root{--edge:13px}
   .tabs a{font-size:clamp(.71rem,3.35vw,.82rem);padding-inline:0}
+  .tabs:has(a:nth-child(6)) a{font-size:clamp(.68rem,3.07vw,.78rem)}
   .intro h1{font-size:1.95rem}
   .actions-top{gap:6px}
 }

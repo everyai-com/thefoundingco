@@ -21,9 +21,11 @@ test('a fresh build includes only approved inputs and produces a restorable ZIP'
   cpSync('src/site',join(root,'src/site'),{recursive:true})
   symlinkSync(resolve('node_modules'),join(root,'node_modules'),'junction')
   put('book.json',{
-    studies:[{id:'demo',type:'Test',tags:'Example',title:'Demo',summary:'Example study',icon:'layers'}],
+    studies:[{id:'demo',type:'Test',tags:'Example',title:'Demo',summary:'Example study',icon:'layers'},
+      {id:'viewer',type:'Test',tags:'Full width',title:'Viewer',summary:'Example tool',icon:'box',tab:'Viewer',illustration:'sample.webp'}],
     sources:[['Background','Fixture','sample.md']],
-    downloads:[['workspace.zip','Package','Fixture','archive'],['references.csv','References','Fixture','link']],
+    downloads:[['workspace.zip','Package','Fixture','archive'],['references.csv','References','Fixture','link'],
+      ['sample.pdf','Extra attachment','Fixture','file-text']],
     base:'https://example.org/',archiveNotice:'Fixture only'
   })
   put('run.json',{
@@ -44,6 +46,9 @@ test('a fresh build includes only approved inputs and produces a restorable ZIP'
     put('files/'+file,'Fixture')
   }
   put('art/press.webp','Fixture image')
+  put('art/sample.webp','Example image')
+  put('studies/viewer.html','<style>h2{color:red}</style><h1>Example</h1><h2 id="caption">Illustration</h2><p><a href="https://example.org/item">Sample</a></p><script>void 1</script>')
+  put('files/sample.pdf','Example attachment')
   put('files/other.json','Exclude this unrelated source')
   put('.env','Exclude configuration')
   writeFileSync(join(root,'.dev.vars'),'Exclude development settings')
@@ -52,6 +57,16 @@ test('a fresh build includes only approved inputs and produces a restorable ZIP'
   assert.ok(read('index.html').toString().includes('Fixture'))
   assert.ok(read('demo.html').toString().includes('chapters/demo.js'))
   assert.equal(read('chapters/demo.js').toString(),'void 0')
+  assert.match(read('demo.html').toString(),/href="viewer.html"/)
+  const tool = read('viewer.html').toString()
+  assert.match(tool,/class="full-study"/)
+  assert.match(tool,/href="viewer.html" aria-current="page"/)
+  assert.match(tool,/rel="preload" href="art\/sample.webp"/)
+  assert.match(read('chapters/viewer.css').toString(),/\.paper h2/)
+  assert.equal(read('chapters/viewer.js').toString(),'void 1')
+  assert.ok(JSON.parse(read('index.json')).some(row=>row.url==='viewer.html#caption'))
+  assert.ok(read('files/references.csv').toString().includes('https://example.org/item'))
+  assert.equal(read('files/sample.pdf').toString(),'Example attachment')
   assert.ok(read('files/references.csv').toString().includes('https://example.org/record'))
   for (const entry of JSON.parse(read('hashes.json'))) {
     const file = read('files/'+entry.file)

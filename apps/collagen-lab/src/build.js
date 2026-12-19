@@ -18,6 +18,7 @@ if (!existsSync(src + 'book.json')) {
   throw new Error('Missing private inputs. Extract the research workspace ZIP into .research/ before building.')
 }
 const book = json('book.json')
+const tabs = book.studies.filter(study => study.tab)
 const run = json('run.json')
 const observations = json('observations.json')
 const catalog = [], sources = new Map()
@@ -37,6 +38,14 @@ for (const dir of ['assets','art','files','figures','chapters']) mkdirSync(dst +
 for (const name of ['book.json','run.json','observations.json']) portableFile(name)
 for (const file of ['bench-model.js','record.pdf','scores.csv','coordinates.zip','grid.csv','trays.csv','trials.zip','studies.zip']) {
   write('files/' + file, portableFile('files/' + file))
+}
+// A study can ship its own data or drawings. Reserve the generated files,
+// and never walk the workspace for additional downloads.
+for (const [name] of book.downloads) {
+  const path = 'files/' + fileName(name)
+  if (Object.hasOwn(portable,path) || ['workspace.zip','observations.csv','references.csv'].includes(name)) continue
+  if (!/\.(csv|pdf|zip)$/.test(name)) throw new Error('Unsupported download format')
+  write(path,portableFile(path))
 }
 for (const [dir, ext] of [['art','webp'],['figures','png']]) {
   for (const name of readdirSync(src + dir).sort()) {
@@ -59,7 +68,7 @@ write('assets/icons-license.txt',readFileSync('node_modules/lucide-static/LICENS
 write('mark.svg',symbol)
 
 function page(name, title, body, options = {}) {
-  const html = layout({ name, title, body, ...options })
+  const html = layout({ name, title, body, tabs, ...options })
   write(name+'.html',html)
   indexPage({html, title, name}, catalog, sources)
 }
@@ -113,6 +122,14 @@ for (const chapter of chapters) {
     script.push(module+'.js')
   }
   if (id === 'record') script.push('record.js')
+  // Standalone tools can use the entire reading area while keeping the same
+  // scoped styles, navigation, search and source links as regular chapters.
+  if (chapter.tab) {
+    const preload = chapter.illustration ? 'art/' + fileName(chapter.illustration) : ''
+    page(id, title, `<div class="full-study"><article class="paper">${article.body}</article></div>`,
+      { styles, script, preload })
+    continue
+  }
   page(id, title, reader(chapter,article), {
     active:app ? id : 'library', styles:[...styles,'reader.css'], script
   })
