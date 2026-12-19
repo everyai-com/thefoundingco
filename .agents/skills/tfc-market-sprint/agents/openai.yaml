@@ -1,0 +1,4 @@
+interface:
+  display_name: "TFC Market Sprint"
+  short_description: "Test market opportunities against buyer evidence"
+  default_prompt: "Use $tfc-market-sprint to assess US payroll software for small retailers."
