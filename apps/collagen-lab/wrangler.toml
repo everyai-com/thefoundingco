@@ -1,0 +1,17 @@
+name = "tfc-collagen"
+main = "src/worker.js"
+account_id = "a54b12fe3ef06df16ff0041d79c18fc0"
+compatibility_date = "2026-05-01"
+workers_dev = true
+preview_urls = false
+
+# Every asset, including the source package, must go through the invite check.
+[assets]
+directory = "./.dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+not_found_handling = "none"
+
+[observability]
+enabled = false
