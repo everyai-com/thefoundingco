@@ -18,7 +18,7 @@ Decision / scope / assumptions / elapsed / coverage vs targets / consequential g
 
 ICP / user / budget owner / veto / exclusions / cohort quotas / tool or manual query / region, size, industry, stack, role and signal freshness filters
 
-| Company and role | Fit IDs | Intent event, date and URL ID | Priority and uncertainties |
+| Account or cohort and role | Fit IDs | Intent event, date and URL ID | Priority and uncertainties |
 |---|---|---|---|
 
 - Walk me through the last time you did this. What happened next?
@@ -31,3 +31,11 @@ ICP / user / budget owner / veto / exclusions / cohort quotas / tool or manual q
 |---|---|---|---|---|
 
 Precommit sample size, window and thresholds for advance / revise / stop. Record observed results, current decision and next test. Mark incomplete samples inconclusive.
+
+## Economics and confidence
+
+| Segment and job | Alternative including inaction | Decision makers | Unit and formula | Inputs with IDs or assumptions | Break-even and sensitivity | Confidence and limits |
+|---|---|---|---|---|---|---|
+
+| Stakeholder or side | Recent event to reconstruct | Evidence to request | Disproof threshold and basis | Deadline |
+|---|---|---|---|---|

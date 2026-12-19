@@ -5,10 +5,10 @@ Scope / start / deadline / sample window / selection rules / leader metric and s
 | E ID | Channel and product | URL or file + locator | Published / accessed (ISO) | Buyer or vendor key | Origin / duplicate of | Quote or paraphrase | Segment, rating, incentives, limitations |
 |---|---|---|---|---|---|---|---|
 
-| Competitor | Pricing IDs | Case IDs | Docs IDs | Call period and IDs | Missing items |
+| Competitor or workaround | Pricing IDs | Case IDs | Docs IDs | Call period and IDs | Missing items |
 |---|---|---|---|---|---|
 
-| Channel | Target and unit | Raw | Unique | Independent buyers | Blocked URL and reason | Fallback IDs | Bias and remaining gaps |
+| Channel | Target and unit | Raw | Unique | Independent buyers | Blocked URL and reason | Applicability and substitute IDs | Bias and remaining gaps |
 |---|---|---|---|---|---|---|---|
 
 Freeze time / cross-channel deduplicated totals / excluded uncertain matches
