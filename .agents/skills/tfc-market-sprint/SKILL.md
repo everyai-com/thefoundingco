@@ -3,7 +3,11 @@ name: tfc-market-sprint
 description: Run a three-hour market research sprint for a category or startup idea. Collect competitor and buyer evidence, challenge investment theses, rank opportunities and design buyer interviews.
 ---
 
-# TFC market sprint
+# The Founding Co market sprint
+
+Example invocation for Indian D2C founders
+
+`$tfc-market-sprint Assess whether Indian D2C founders need a new tool to reduce return-to-origin losses on cash-on-delivery orders.`
 
 Confirm category, geography, customer and decision. Ask if the category is missing. State assumptions for other gaps. Record start and deadline. Three hours is a timebox, never a coverage guarantee. Use available time proportionally. Use public or authorized read-only sources. Never spend money or credits, bypass access controls, enroll, send messages or launch campaigns.
 
