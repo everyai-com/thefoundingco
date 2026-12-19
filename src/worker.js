@@ -1,3 +1,4 @@
+import { meetup } from './meetup.js';
 import { APP_HTML, LOGIN_HTML } from './ui.js';
 
 const enc = new TextEncoder();
@@ -15,6 +16,7 @@ async function authed(req, env) {
 }
 
 export default {
+  async scheduled(event, env) { await meetup(env, true); },
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
@@ -33,6 +35,9 @@ export default {
     }
 
     const db = env.DB;
+    if (p === "/api/meetup") {
+      return Response.json(await meetup(env), { headers: { "cache-control": "private, no-store" } });
+    }
     const body = async () => { try { return await req.json(); } catch { return {}; } };
     const splitTags = (t) => String(t || '').split(',').map((x) => x.trim()).filter(Boolean);
     const COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
