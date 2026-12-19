@@ -52,14 +52,22 @@ textarea.t{min-height:130px}
 .next-up{margin:22px auto 0;max-width:420px;text-align:left;background:#FBF8F1;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:15px}.next-up b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:4px}
 .queued{color:var(--teal);font-size:14px;margin-top:12px}
 @media (prefers-reduced-motion:reduce){.screen{animation:none}*{transition:none!important}}
-.welcome .head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:6px 0 18px}.welcome .charminar{width:96px;display:block}
+.welcome .head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:6px 0 4svh}.welcome .charminar{width:96px;display:block}
+.app:has(.welcome) .top{display:none}
+.welcome{padding-top:clamp(12px,5svh,60px);padding-bottom:100px}
+@media(max-height:700px){.welcome{padding-top:10px}}
+.welcome h1{font-size:clamp(30px,9.5vw,44px);line-height:1.12;text-wrap:balance;color:var(--teal);margin:16px 0 20px}
+.welcome .hint{font-size:16px;line-height:1.55}
+.welcome .meta{margin:22px 0}
+.welcome .priv{line-height:1.55;max-width:44ch}
+@media(max-height:700px){.welcome .charminar{width:64px}.welcome h1{font-size:29px;margin:10px 0}.welcome .meta{margin:12px 0}.welcome .hint{font-size:14px}}
 .thanks{text-align:center;padding-top:30px}.thanks .charminar{width:200px;margin:0 auto 10px;display:block}
 .thanks a{color:var(--teal)}
 .small{font-size:14px;color:var(--muted)}
 `;
 
 export function formPage(host) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Check in · D2C Founders of Hyderabad @ TFC</title><meta name="theme-color" content="#F6F1E7">
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Check in · The Founding Co · D2C Founders Meetup</title><meta name="theme-color" content="#F6F1E7">
 <link rel="preload" href="/f/ortica-300.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/f/apfel-400.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="https://www.thefounding.co/favicon.png">
 <style>${FONTS}${CSS}</style></head><body><div class="app"><div class="top"><div class="bar"><button class="back" id="back" type="button">← Back</button><span class="count" id="count"></span></div><div class="prog"><i id="prog"></i></div></div><main id="main"></main></div>
 <div class="foot" id="foot"><div><button class="next" id="next" type="button">Next</button><div class="err" id="err"></div></div></div>
@@ -83,7 +91,7 @@ function render(){
  $('#prog').style.width=(S.step===0?0:Math.round(idx/total*100))+'%';
  $('#count').textContent=st==='contact'?'Check in':typeof st==='number'?(st+1)+' of '+Q.length:'';
  let h='';
- if(st==='welcome'){h='<div class="screen welcome"><div class="head"><img class="logo" src="/logo.svg" alt="The Founding Co" style="height:22px;margin-bottom:6px"><img class="charminar" src="/charminar.svg" alt=""></div><div class="eyebrow">Saturday 19 December 2026 · 5–7 pm<br>The Founding Co., Hyderabad</div><h1>D2C Founders of Hyderabad @ TFC</h1><p class="hint"><strong>Founder questionnaire</strong><br>Check in and tell us about your brand. Your answers shape the TFC D2C association and its partner deals.</p><div class="meta"><span>10 quick questions, mostly taps</span></div><p class="priv">Only the TFC team sees your answers. We share insights in aggregate, never individual responses.</p>'+(HOST?'<span class="host">Host: '+esc(HOST)+'</span>':'')+'</div>';$('#next').textContent=Object.keys(S.a).length?'Continue':'Start';}
+ if(st==='welcome'){h='<div class="screen welcome"><div class="head"><img class="logo" src="/logo.svg" alt="The Founding Co" style="height:22px;margin-bottom:6px"><img class="charminar" src="/charminar.svg" alt=""></div><div class="eyebrow">Hyderabad · 19 Dec 2026</div><h1>Welcome to The Founding Co · D2C Founders Meetup</h1><p class="hint">Check in and tell us about your brand. Your answers shape the TFC D2C association and its partner deals.</p><div class="meta"><span>10 quick questions, mostly taps</span></div><p class="priv">Only the TFC team sees your answers. We share insights in aggregate, never individual responses.</p>'+(HOST?'<span class="host">Host: '+esc(HOST)+'</span>':'')+'</div>';$('#next').textContent=Object.keys(S.a).length?'Continue':'Start';}
  else if(st==='contact'){const c=S.a;h='<div class="screen"><div class="eyebrow">Check in</div><h2>Who are you?</h2>'+
   [['name','Full name','text','name'],['phone','Phone','tel','tel'],['email','Email (required)','email','email'],['company','Company / brand','text','organization']].map(([k,l,t,ac])=>'<div class="f"><label for="c_'+k+'">'+l+'</label><input class="t" id="c_'+k+'" data-k="'+k+'" type="'+t+'" autocomplete="'+ac+'"'+(t==='tel'?' inputmode="tel"':'')+(t==='email'?' required inputmode="email"':'')+' value="'+esc(c[k]||'')+'"></div>').join('')+'</div>';$('#next').textContent='Next';}
  else if(st==='review'){h='<div class="screen"><div class="eyebrow">All set</div><h2>Ready to check in, '+esc((S.a.name||'').split(' ')[0])+'?</h2><p class="hint">Tap below to check in'+(brand()?' '+brand():'')+'. You can go back to change anything.</p></div>';$('#next').textContent='Submit & check in';}
